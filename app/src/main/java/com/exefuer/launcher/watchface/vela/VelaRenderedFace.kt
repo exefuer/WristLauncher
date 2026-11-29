@@ -49,16 +49,21 @@ fun VelaRenderedFace(
         val battery = remember(clock / 60_000L) { readBattery(context) }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val scale = size.width / loaded.def.designWidth.toFloat()
+            val scale = minOf(
+                size.width / loaded.def.designWidth.toFloat(),
+                size.height / loaded.def.designHeight.toFloat(),
+            )
+            val offsetX = (size.width - loaded.def.designWidth * scale) / 2f
+            val offsetY = (size.height - loaded.def.designHeight * scale) / 2f
             loaded.def.elements.forEach { element ->
                 when (element.type) {
                     2 -> {
                         val img = loaded.images[element.imageRef] ?: return@forEach
-                        drawScaled(img, element.x, element.y, scale)
+                        drawScaled(img, element.x, element.y, scale, offsetX, offsetY)
                     }
                     7 -> {
                         val value = resolveValue(element, battery)
-                        if (value >= 0) drawWidget(element, value, loaded, scale)
+                        if (value >= 0) drawWidget(element, value, loaded, scale, offsetX, offsetY)
                     }
                 }
             }
@@ -114,13 +119,21 @@ private fun resolveValue(element: VelaElement, battery: Int): Int {
     }
 }
 
-private fun DrawScope.drawWidget(element: VelaElement, value: Int, face: LoadedFace, scale: Float) {
+private fun DrawScope.drawWidget(
+    element: VelaElement,
+    value: Int,
+    face: LoadedFace,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+) {
     val list = face.lists[element.listRef] ?: return
+    if (element.widgetKind != 0x10 && element.imageIndexList.isEmpty()) return
 
-    if (element.imageIndexList.isNotEmpty()) {
-        val pos = element.imageIndexList.getOrNull(value) ?: return
+    if (element.widgetKind == 0x20) {
+        val pos = element.imageIndexList.getOrNull(value) ?: value
         val img = list.getOrNull(pos) ?: return
-        drawScaled(img, element.x, element.y, scale)
+        drawScaled(img, element.x, element.y, scale, offsetX, offsetY)
         return
     }
 
@@ -136,16 +149,23 @@ private fun DrawScope.drawWidget(element: VelaElement, value: Int, face: LoadedF
         val digit = ch - '0'
         if (digit in 0..9) {
             val img = list.getOrNull(digit) ?: return
-            drawScaled(img, x, element.y, scale)
+            drawScaled(img, x, element.y, scale, offsetX, offsetY)
         }
         x += step
     }
 }
 
-private fun DrawScope.drawScaled(image: ImageBitmap, x: Int, y: Int, scale: Float) {
+private fun DrawScope.drawScaled(
+    image: ImageBitmap,
+    x: Int,
+    y: Int,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+) {
     drawImage(
         image = image,
-        dstOffset = IntOffset((x * scale).toInt(), (y * scale).toInt()),
+        dstOffset = IntOffset((x * scale + offsetX).toInt(), (y * scale + offsetY).toInt()),
         dstSize = IntSize((image.width * scale).toInt(), (image.height * scale).toInt()),
         alpha = 1f,
         filterQuality = FilterQuality.Low,

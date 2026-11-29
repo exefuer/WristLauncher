@@ -17,6 +17,7 @@ data class VelaElement(
     val spacing: Int = 0,
     val showZero: Boolean = true,
     val align: Int = 0,
+    val widgetKind: Int = 0, // 7 号元素的控件类型（0x10 数字 / 0x20 图组 / 0x30 指针）
     val listRef: Int = 0,   // 指向图组
     val imageIndexList: List<Int> = emptyList(),
 )
@@ -29,6 +30,7 @@ data class VelaFaceDef(
     val images: List<VelaImage>,
     val imageLists: List<VelaImageList>,
     val designWidth: Int,
+    val designHeight: Int,
 )
 
 /**
@@ -69,6 +71,7 @@ object VelaDefReader {
             var showZero = true
             var align = 0
             var listRef = 0
+            var widgetKind = 0
             var imageIndexList = emptyList<Int>()
             var src = d[p + 1].toInt() and 0xFF
             var sub = d[p].toInt() and 0xFF
@@ -79,12 +82,13 @@ object VelaDefReader {
                     src = d[q + 1].toInt() and 0xFF
                     sub = d[q].toInt() and 0xFF
                     val wt = (d[q + 3].toInt() and 0xFF) and 0xF0
+                    widgetKind = wt
                     when (wt) {
                         0x10 -> {
                             showCount = d[q + 2].toInt() and 0xFF
                             showZero = ((d[q + 3].toInt() ushr 2) and 1) == 1
                             align = d[q + 3].toInt() and 3
-                            spacing = d[q + 13].toInt() and 0xFF
+                            spacing = d[q + 13].toByte().toInt()
                             if ((d[q + 11].toInt() and 0xFF) == 3) listRef = i24(d, q + 8)
                         }
                         0x20 -> {
@@ -113,13 +117,15 @@ object VelaDefReader {
                 spacing = spacing,
                 showZero = showZero,
                 align = align,
+                widgetKind = widgetKind,
                 listRef = listRef,
                 imageIndexList = imageIndexList,
             )
         }
 
         val designWidth = images.mapNotNull { it.bitmap?.width }.maxOrNull() ?: 432
-        VelaFaceDef(elements, images, lists, designWidth)
+        val designHeight = images.mapNotNull { it.bitmap?.height }.maxOrNull() ?: 514
+        VelaFaceDef(elements, images, lists, designWidth, designHeight)
     }.getOrNull()
 
     fun describe(file: File, faceIndex: Int = 0): String = runCatching {
@@ -130,8 +136,9 @@ object VelaDefReader {
         face.elements.forEach { e ->
             sb.append("  idx=%d rt=%d at(%d,%d)".format(e.index, e.type, e.x, e.y))
             if (e.type == 7) {
-                sb.append(" src=%02X%02X count=%d spacing=%d list=%d".format(
-                    e.sub, e.src, e.showCount, e.spacing, e.listRef,
+                sb.append(" kind=%02X src=%02X%02X count=%d spacing=%d list=%d idx=%d".format(
+                    e.widgetKind, e.sub, e.src, e.showCount, e.spacing, e.listRef,
+                    e.imageIndexList.size,
                 ))
             }
             sb.appendLine()
