@@ -3,7 +3,7 @@
 
     <application
         android:label="腕启 Lunch 表盘示例"
-        android:icon="@drawable/preview"
+        android:icon="@drawable/face_preview"
         android:allowBackup="false"
         android:supportsRtl="true">
 

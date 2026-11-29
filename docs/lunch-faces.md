@@ -22,7 +22,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `LunchWatchFaceSupport.kt` | 用 `queryIntentActivities(ACTION_WATCHFACE)` 发现表盘；读插件的 `watchface_config.xml`；把预览 drawable 导出成 `files/lunch_previews/<包名>.png` 供选择器使用 |
+| `LunchWatchFaceSupport.kt` | 用 `queryIntentActivities(ACTION_WATCHFACE)` 发现表盘；读插件的 `watchface_config.xml`；把预览图导出成 `files/lunch_previews/<包名>.png` 供选择器使用 |
 | `LunchFaceController.kt` | 用**插件自己的 package context** 实例化实现类，再通过**反射**调回调 |
 | `LunchWatchFaceHost.kt` | Compose 宿主（`AndroidView`）：每秒 `updateTime`、每分钟 `updateBattery`、可见性变化时通知插件；不可见/离开页面时停掉 tick 并摘掉 View |
 
@@ -32,6 +32,17 @@
    它的 classloader 会从自己 dex 加载同名类 —— 实测 `super` 名字相同但 `is WatchFace` 为 false。
    所以统一按 `android.view.View` 持有 + 反射调用。
 2. **必须用插件的 package context 构造**：`LayoutInflater`、`R.layout.*`、`assets/` 都指向插件 APK。
+
+### 预览图是怎么取的
+
+`watchface_config` 里的 `preview` 写法不统一，按下面顺序兜底，命中即导出：
+
+1. 配置里的值（`@drawable/preview`、`@mipmap/xxx`、`preview.png` 都会归一成资源名）；
+2. `preview` / `watchface_preview` / `ic_launcher` / `ic_launcher_foreground` / `icon` 这些常见名字；
+3. 以上都失败 → 用该插件的**应用图标**。
+
+资源类型依次尝试 `drawable` → `mipmap` → 任意类型；位图直接 `BitmapFactory.decodeResource`，矢量/XML 再走 `Drawable` 绘制。
+导出结果缓存在 `files/lunch_previews/<包名>.png`，文件非空就复用。
 
 ## 使用
 

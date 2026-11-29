@@ -120,12 +120,7 @@ object LunchWatchFaceSupport {
         }.onFailure { Log.w(TAG, "解析 $packageName 的 watchface_config 失败: $it") }
 
         val impl = implClass ?: return null
-        val preview = previewName?.trim()
-        val previewFile = if (preview.isNullOrBlank()) {
-            null
-        } else {
-            exportPreview(context, packageName, resources, preview.let { "preview" })
-        }
+        val previewFile = exportPreview(context, packageName, resources, previewName?.trim())
 
         return LunchFaceInfo(
             packageName = packageName,
@@ -136,21 +131,64 @@ object LunchWatchFaceSupport {
         )
     }
 
-    /** 把插件里的 `@drawable/xxx` 预览图导出成我们自己的 PNG，供选择器显示。 */
+    /**
+     * 把插件的预览图导出成我们自己的 PNG，供选择器显示。
+     *
+     * `watchface_config` 里的 `preview` 可能是 `@drawable/preview`、`@mipmap/preview`、
+     * 或者干脆只写个名字，所以这里按「原值 → 常见名字 → 应用图标」依次兜底，
+     * 类型也在 drawable / mipmap / 任意资源之间依次尝试。
+     */
     private fun exportPreview(
         context: Context,
         packageName: String,
         resources: android.content.res.Resources,
-        drawableName: String,
+        configured: String?,
     ): File? {
         val dir = File(context.filesDir, PREVIEW_DIR).apply { mkdirs() }
         val out = File(dir, "${packageName}.png")
         if (out.exists() && out.length() > 0) return out
 
-        val resId = runCatching {
-            resources.getIdentifier(drawableName, "drawable", packageName)
-        }.getOrDefault(0)
-        if (resId == 0) return null
+        val names = buildList {
+            val raw = configured?.trim().orEmpty()
+            if (raw.isNotEmpty()) {
+                // @drawable/preview、@mipmap/preview_1、preview.png 都归一成资源名
+                add(raw.substringAfterLast('/').substringBefore('.').removePrefix("@"))
+            }
+            add("preview")
+            add("watchface_preview")
+            add("ic_launcher")
+            add("ic_launcher_foreground")
+            add("icon")
+        }.filter { it.isNotBlank() }.distinct()
+
+        for (name in names) {
+            for (type in listOf("drawable", "mipmap", null)) {
+                val id = runCatching { resources.getIdentifier(name, type, packageName) }
+                    .getOrDefault(0)
+                if (id == 0) continue
+                val bitmap = bitmapOfResource(resources, id) ?: continue
+                val saved = writePng(out, bitmap)
+                if (saved != null) {
+                    Log.d(TAG, "$packageName 预览图来源: $name (${type ?: "any"})")
+                    return saved
+                }
+            }
+        }
+
+        // 最后兜底：用插件自己的应用图标
+        val icon = runCatching {
+            context.packageManager.getApplicationIcon(packageName)
+        }.getOrNull()
+        val bitmap = icon?.toBitmapSafe()
+        return bitmap?.let { writePng(out, it) }
+            .also { if (it != null) Log.d(TAG, "$packageName 预览图来源: 应用图标") }
+    }
+
+    /** 位图资源优先直接解码（png/webp），矢量/XML 再走 Drawable 绘制。 */
+    private fun bitmapOfResource(resources: android.content.res.Resources, resId: Int): Bitmap? {
+        runCatching {
+            android.graphics.BitmapFactory.decodeResource(resources, resId)
+        }.getOrNull()?.let { if (it.width > 0 && it.height > 0) return it }
 
         val drawable = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -159,13 +197,13 @@ object LunchWatchFaceSupport {
                 resources.getDrawable(resId)
             }
         }.getOrNull() ?: return null
-
-        val bitmap = drawable.toBitmapSafe() ?: return null
-        return runCatching {
-            FileOutputStream(out).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            out
-        }.getOrNull()
+        return drawable.toBitmapSafe()
     }
+
+    private fun writePng(file: File, bitmap: Bitmap): File? = runCatching {
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file
+    }.getOrNull()
 
     private fun Drawable.toBitmapSafe(): Bitmap? {
         val w = intrinsicWidth
