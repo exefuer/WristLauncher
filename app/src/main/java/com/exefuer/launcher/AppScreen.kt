@@ -180,32 +180,6 @@ fun AppListScreen(
                 edgeContentColor = edgeContentColor,
             )
         }
-
-        AppListViewStyle.HYPERWEAR -> {
-            // 交给 HyperWear 的应用抽屉：拉起它的「全部应用」界面；
-            // 不要立刻 onClose —— 否则我们这边先回到表盘，HyperWear 也会被带回后台。
-            // 等从它那里返回（本页重新 RESUMED）时再并回表盘。
-            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-            LaunchedEffect(Unit) {
-                val intent = AppViewPreferences.resolveHyperwearDrawer(context)
-                if (intent == null) {
-                    onClose?.invoke()
-                    return@LaunchedEffect
-                }
-                runCatching { context.startActivity(intent) }
-                    .onFailure { onClose?.invoke() }
-            }
-            androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                        onClose?.invoke()
-                    }
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-            }
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-        }
     }
 }
 
