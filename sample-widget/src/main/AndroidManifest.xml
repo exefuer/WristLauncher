@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <application
+        android:allowBackup="false"
+        android:label="腕启小组件示例">
+
+        <!--
+            第三方小组件的唯一注册方式：
+            1) Service 必须 exported；
+            2) 带 WIDGET_PROVIDER 的 intent-filter；
+            3) 建议声明 API_VERSION（宿主发现时可先粗筛）。
+        -->
+        <service
+            android:name=".SampleWidgetService"
+            android:exported="true"
+            android:label="示例小组件">
+            <intent-filter>
+                <action android:name="com.exefuer.wearlauncher.widget.WIDGET_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="com.exefuer.wearlauncher.widget.API_VERSION"
+                android:value="1" />
+            <meta-data
+                android:name="com.exefuer.wearlauncher.widget.DISPLAY_NAME"
+                android:value="示例应用" />
+        </service>
+    </application>
+
+</manifest>

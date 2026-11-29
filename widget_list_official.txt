@@ -1,0 +1,64 @@
+/**
+ * 小组件列表：用 Wear Compose 官方的 [ScalingLazyColumn] + [PositionIndicator]。
+ *
+ * - 列表项就是「一张卡」：内容用 [Box] 包一层作为列表项容器，卡片本体仍由 [WidgetCard] 画
+ *   （这样第三方提供的背景/描边/标题栏都能保留）；
+ * - 右侧滚动条是官方的 [PositionIndicator]，位置/粗细/自动隐藏都由 Wear 组件决定；
+ * - 表冠由 [ScalingLazyColumn] 自己消费（它拿到焦点后原生支持 rotary），不再手写表冠逻辑；
+ * - 卡片高度由内容决定，官方列表会按距离中心的位置自动缩放，滚动时靠边缘的卡自然收小。
+ */
+@Composable
+private fun WidgetList(
+    widgets: List<WatchWidget>,
+    container: Color,
+    accent: Color,
+    onManage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberScalingLazyListState()
+
+    Box(modifier = modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .requestFocusOnHierarchyActive(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = LIST_TOP, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            // 卡片较大：以项中心为锚点，滚到时能完整停住（默认就是 ItemCenter，这里显式写出）
+            anchorType = ScalingLazyListAnchorType.ItemCenter,
+        ) {
+            items(widgets.size) { index ->
+                val widget = widgets[index]
+                // 列表项容器：官方缩放/间距作用在这一层，卡片本身保持自适应高度
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    WidgetCard(
+                        widget = widget,
+                        container = container,
+                        accent = accent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = CARD_MIN_HEIGHT),
+                    ) {
+                        widget.body()
+                    }
+                }
+            }
+
+            item {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    ManageRow(count = widgets.size, accent = accent, onClick = onManage)
+                }
+            }
+        }
+
+        // 官方滚动位置指示：内容不足一屏时它自己会隐藏
+        PositionIndicator(
+            scalingLazyListState = listState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(end = 4.dp),
+        )
+    }
+}

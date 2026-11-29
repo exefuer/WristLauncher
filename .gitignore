@@ -1,0 +1,26 @@
+# Android / Gradle
+*.iml
+.gradle
+/build
+build/
+/local.properties
+local.properties
+/captures
+captures/
+.externalNativeBuild
+.cxx
+.kotlin/
+
+# IDE
+.idea/
+
+# 构建产物
+*.apk
+*.aab
+*.ap_
+*.dex
+/app/release/
+
+# 系统
+.DS_Store
+Thumbs.db

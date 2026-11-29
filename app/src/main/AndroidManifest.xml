@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 息屏被小米桌面抢走前台后，靠 moveTaskToFront 把自己的任务提回来 -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <!-- 天气：有定位权限时按最后已知位置取天气，没有则退回手动城市 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 自带文件选择器：targetSdk 29 + 传统存储，授权后可直接读写 /sdcard -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <application
+        android:name=".LauncherApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+        <!--
+              注意：不要声明 com.google.android.wearable 相关库，也不要写
+              com.google.android.wearable.standalone 元数据。
+              小米的息屏离线显示会据此把应用判定为「Wear OS 混合应用」，
+              认为 MCU 侧必须有一份，缺失时每次息屏都会弹 ReInstallSysAppActivity 并点亮屏幕。
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
+            android:taskAffinity="com.exefuer.launcher.home"
+            android:theme="@style/MainActivityTheme.Starting">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 主活动同时作为表盘桌面：按 Home 键直接回到表盘。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 表盘商店：独立应用入口，带自己的图标 -->
+        <activity
+            android:name=".store.WatchStoreActivity"
+            android:exported="true"
+            android:icon="@drawable/ic_store"
+            android:label="@string/store_name"
+            android:taskAffinity=""
+            android:windowSoftInputMode="stateAlwaysHidden|adjustPan"
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 应用设置：独立应用入口，图标用 drawable/ic_settings -->
+        <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="true"
+            android:icon="@drawable/ic_settings"
+            android:label="@string/settings_name"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 表盘媒体动作需要它作为「已授权通知监听组件」来查询活跃 MediaSession。 -->
+        <service
+            android:name="com.flue.launcher.service.WLauncherNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+</manifest>

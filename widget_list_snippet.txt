@@ -1,0 +1,105 @@
+/**
+ * 列表卡片：一个小组件一张卡，纵向滚动。
+ *
+ * 卡片高度由内容决定（[WidgetCard] 里的内容区不再 `fillMaxSize`），所以 5 块内容的组件
+ * 也能完整显示、不再被固定高度裁切；只有一行字的组件用最小高度兜底，保持"卡片"的观感。
+ */
+@Composable
+private fun WidgetList(
+    widgets: List<WatchWidget>,
+    container: Color,
+    accent: Color,
+    onManage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    val focusRequester = remember { FocusRequester() }
+    val rotaryThreshold = with(LocalDensity.current) { 40.dp.toPx() }
+
+    val rotary = remember(rotaryThreshold, widgets.size) {
+        object : RotaryScrollableBehavior {
+            private var accumulated = 0f
+
+            override suspend fun CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: Orientation,
+            ) {
+                accumulated += delta
+                if (abs(accumulated) < rotaryThreshold) return
+                val step = if (accumulated > 0) 1 else -1
+                accumulated = 0f
+                // 表冠一次滚一张卡（末尾那一项是「管理」）
+                val target = (listState.firstVisibleItemIndex + step).coerceIn(0, widgets.size)
+                listState.animateScrollToItem(target)
+            }
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            .fillMaxSize()
+            .requestFocusOnHierarchyActive()
+            .rotaryScrollable(behavior = rotary, focusRequester = focusRequester),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = LIST_TOP, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(widgets, key = { it.id }) { widget ->
+            WidgetCard(
+                widget = widget,
+                container = container,
+                accent = accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = CARD_MIN_HEIGHT)
+                    .animateItem(),
+            ) {
+                widget.body()
+            }
+        }
+        item(key = "__manage__") {
+            ManageRow(count = widgets.size, accent = accent, onClick = onManage)
+        }
+    }
+}
+
+/** 列表末尾的「管理小组件」行：和数据卡片同宽，点开管理面板。 */
+@Composable
+private fun ManageRow(count: Int, accent: Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(),
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "管理小组件" }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_settings),
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.72f),
+            modifier = Modifier.size(13.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "管理小组件",
+            color = Color.White.copy(alpha = 0.86f),
+            fontSize = 10.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "$count",
+            color = accent,
+            fontSize = 10.sp,
+        )
+    }
+}

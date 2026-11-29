@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">腕启</string>
+    <string name="store_name">表盘商店</string>
+    <string name="settings_name">桌面设置</string>
+    <string name="hello_world">Hello, %1$s!</string>
+
+    <!-- Watchmaker 表盘点击动作提示 -->
+    <string name="watch_face_tap_unavailable_fmt">表盘点击动作不可用：%1$s</string>
+    <string name="watch_face_tap_missing_app_fmt">找不到应用 %1$s</string>
+    <string name="watch_face_action_no_media">当前没有正在播放的应用</string>
+    <string name="watch_face_action_unmapped_fmt">没有可响应「%1$s」的应用</string>
+</resources>
