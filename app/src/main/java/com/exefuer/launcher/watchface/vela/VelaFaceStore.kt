@@ -75,7 +75,15 @@ object VelaFaceStore {
         if (!VelaBinReader.isVelaBin(file)) return null
         val info = VelaBinReader.read(file) ?: return null
 
-        val safeName = info.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { info.id }
+        // 显示名：bin 里的名字如果是「我的表盘」这类通用占位，就用文件名（用户看到的名字）
+        val genericNames = setOf("我的表盘", "表盘", "watchface", "WatchFace", "watch face", "未命名")
+        val rawName = info.name.trim()
+        val displayName = if (rawName.isBlank() || rawName in genericNames) {
+            file.nameWithoutExtension
+        } else {
+            rawName
+        }
+        val safeName = displayName.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { info.id }
         val target = File(dir(context), safeName).apply { mkdirs() }
         file.copyTo(File(target, "face.bin"), overwrite = true)
         // 结构快照：给后续元素渲染核对用
