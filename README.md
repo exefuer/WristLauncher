@@ -107,7 +107,3 @@ cnwearoverlay/   子模块：网络通话相关 overlay（可选，不影响构�
 
 - 表盘渲染引擎与部分交互模型参考 [Flue-next](https://github.com/xumidcm/Flue-next)；
 - 交互控件使用 AndroidX Wear Compose。
-
-## License
-
-暂未指定。如需开源协议，建议在仓库根目录补充 `LICENSE`（例如 Apache-2.0）。
