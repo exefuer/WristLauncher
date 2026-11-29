@@ -177,9 +177,11 @@ private fun DrawScope.drawWidget(
         if (d in 0..9) list.getOrNull(d)?.width ?: 0 else 0
     }
     val totalWidth = widths.sum() + element.spacing * (text.length - 1).coerceAtLeast(0)
-    // align 字段的实际语义还没确认（时间控件也全是 align=1，说明它不是"右对齐"），
-    // 先统一按左边缘画，实测这样时间/日期位置是对的。
-    var x = element.x
+    // 坐标基准实测不一致：
+    // - 电量（08/41）x 是左边缘 → 左对齐（对得上官方预览）
+    // - 天气温度（20/31）x 是中心 → 居中对齐（否则整体右偏约 30px）
+    val centered = element.src == 0x31 && element.sub == 0x20
+    var x = if (centered) element.x - totalWidth / 2 else element.x
     text.forEach { ch ->
         val digit = ch - '0'
         if (digit in 0..9) {
