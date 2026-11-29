@@ -115,12 +115,10 @@ fun WatchFilePickerScreen(
     }
 
     // Android 11+：/sdcard 列表为空时提示授予「所有文件访问权限」
-    var needsAllFiles by remember {
-        mutableStateOf(
-            android.os.Build.VERSION.SDK_INT >= 30 &&
-                !android.os.Environment.isExternalStorageManager(),
-        )
-    }
+    // 默认不打扰：API 29 直接申请存储权限就能读 /sdcard；
+    // 只有高版本系统（30+）列目录为空、又没有「所有文件访问权限」时才提示。
+    // API 29 直接申请存储权限就能读 /sdcard，不需要 MANAGE_EXTERNAL_STORAGE 那套跳转
+    var needsAllFiles by remember { mutableStateOf(false) }
     val allFilesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -135,7 +133,11 @@ fun WatchFilePickerScreen(
         errorText = null
         val result = withContext(Dispatchers.IO) { runCatching { readEntries(dir) } }
         result
-            .onSuccess { entries = it }
+            .onSuccess {
+                entries = it
+
+                android.util.Log.d("Picker", "dir=$dir entries=${it.size}")
+            }
             .onFailure {
                 entries = emptyList()
                 errorText = "无法读取这个目录"
@@ -367,12 +369,14 @@ private fun Hint(text: String, color: Color = Color(0xFF9AA0A8)) {
 
 private fun readEntries(dir: File): List<PickerEntry> {
     val children = dir.listFiles().orEmpty()
+    android.util.Log.d("Picker", "readEntries $dir -> ${children.size}")
     val directories = children
         .filter { it.isDirectory && !it.name.startsWith(".") }
         .sortedBy { it.name.lowercase() }
         .map { PickerEntry.Directory(it) }
     val archives = children
-        .filter { it.isFile && it.name.endsWith(".watch", ignoreCase = true) }
+        // 直接列出所有文件（不按扩展名过滤），不认识的格式导入时会报错
+        .filter { it.isFile }
         .sortedBy { it.name.lowercase() }
         .map { PickerEntry.Archive(it) }
     return directories + archives
