@@ -59,7 +59,18 @@ fun VelaRenderedFace(
             )
             val offsetX = (size.width - loaded.def.designWidth * scale) / 2f
             val offsetY = (size.height - loaded.def.designHeight * scale) / 2f
+            val debug = VELA_DEBUG
             loaded.def.elements.forEach { element ->
+                if (debug && element.type != 8) {
+                    val x0 = element.x * scale + offsetX
+                    val y0 = element.y * scale + offsetY
+                    drawRect(
+                        color = Color(0xFFFF0000),
+                        topLeft = androidx.compose.ui.geometry.Offset(x0, y0),
+                        size = androidx.compose.ui.geometry.Size(120f * scale, 40f * scale),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                    )
+                }
                 when (element.type) {
                     2 -> {
                         val img = loaded.images[element.imageRef] ?: return@forEach
@@ -87,6 +98,8 @@ private fun rememberClockKey(): Long {
     }
     return key
 }
+
+private const val VELA_DEBUG = false
 
 private class LoadedFace(
     val def: VelaFaceDef,
