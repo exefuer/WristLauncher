@@ -177,11 +177,16 @@ private fun DrawScope.drawWidget(
         if (d in 0..9) list.getOrNull(d)?.width ?: 0 else 0
     }
     val totalWidth = widths.sum() + element.spacing * (text.length - 1).coerceAtLeast(0)
-    // 坐标基准实测不一致：
-    // - 电量（08/41）x 是左边缘 → 左对齐（对得上官方预览）
-    // - 天气温度（20/31）x 是中心 → 居中对齐（否则整体右偏约 30px）
+    // 坐标基准实测不一致（按对照官方预览逐个试出来的）：
+    // - 电量（08/41）：x 当右边缘 → 右对齐
+    // - 天气温度（20/31）：x 当中心 → 居中对齐
+    val rightAligned = element.src == 0x41
     val centered = element.src == 0x31 && element.sub == 0x20
-    var x = if (centered) element.x - totalWidth / 2 else element.x
+    var x = when {
+        rightAligned -> element.x - totalWidth
+        centered -> element.x - totalWidth / 2
+        else -> element.x
+    }
     text.forEach { ch ->
         val digit = ch - '0'
         if (digit in 0..9) {
