@@ -82,7 +82,7 @@
 # 在项目根目录
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 ./gradlew :app:assembleDebug           # 调试包
-./gradlew :app:assembleRelease         # 发布包
+./gradlew :app:assembleRelease         # 发布包（已启用 R8：代码+资源压缩）
 ./gradlew :widget-api:assembleRelease  # 小组件 SDK 的 AAR
 ```
 
