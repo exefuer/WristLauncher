@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -221,13 +223,43 @@ private fun DrawScope.drawWidget(
         centered -> element.x - totalWidth / 2
         else -> element.x
     }
+    var lastDigitHeight = 0
     text.forEach { ch ->
         val digit = ch - '0'
         if (digit in 0..9) {
             val img = list.getOrNull(digit) ?: return
             drawScaled(img, x, element.y, scale, offsetX, offsetY)
+            lastDigitHeight = img.height
             x += img.width + element.spacing
         }
+    }
+    // 温度后面补「°」：表盘的图组里没有这个符号，用系统字体画在上标位置
+    if (element.src == 0x31 && element.sub == 0x20 && lastDigitHeight > 0) {
+        drawDegreeMark(x, element.y, lastDigitHeight, scale, offsetX, offsetY)
+    }
+}
+
+/** 在数字后面画一个「°」（上标位置，字号约为数字高度的 45%）。 */
+private fun DrawScope.drawDegreeMark(
+    x: Int,
+    y: Int,
+    digitHeight: Int,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+) {
+    drawIntoCanvas { canvas ->
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.WHITE
+            textSize = digitHeight * 0.45f * scale
+        }
+        canvas.nativeCanvas.drawText(
+            "°",
+            x * scale + offsetX,
+            y * scale + offsetY + paint.textSize,
+            paint,
+        )
     }
 }
 
