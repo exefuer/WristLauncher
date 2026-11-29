@@ -81,7 +81,11 @@ fun VelaRenderedFace(
                         val value = resolveValue(element, battery, weather)
                         if (value >= 0) {
                             if (element.widgetKind == 0x30) {
-                                drawPointer(element, value, loaded, scale, offsetX, offsetY)
+                                // 指针表盘不画秒针（0x11/0x18）：秒针细长、还常超出表盘边缘
+                                val isSecondHand = element.src == 0x11 && element.sub == 0x18
+                                if (!isSecondHand) {
+                                    drawPointer(element, value, loaded, scale, offsetX, offsetY)
+                                }
                             } else {
                                 drawWidget(element, value, loaded, scale, offsetX, offsetY)
                             }
@@ -163,7 +167,8 @@ private fun DrawScope.drawPointer(
 ) {
     val image = face.images[element.listRef] ?: return
     if (element.maxValue <= 0 || element.allAngle == 0) return
-    val degrees = value.toFloat() / element.maxValue * (element.allAngle / 100f)
+    // allAngle 单位是 1/10 度（7200 = 720°、3600 = 360°）
+    val degrees = value.toFloat() / element.maxValue * (element.allAngle / 10f)
     val pivot = androidx.compose.ui.geometry.Offset(
         element.x * scale + offsetX + element.pivotX * scale,
         element.y * scale + offsetY + element.pivotY * scale,
