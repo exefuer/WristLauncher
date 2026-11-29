@@ -33,8 +33,8 @@ android {
         // 关键：targetSdk 降到 29，Wear OS 上才能走「传统存储」——
         // 授予存储权限后可以直接读写 /sdcard（下载目录），不需要 SAF 或「所有文件访问」。
         targetSdk = 29
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
 
         // 表盘商店服务地址：与 Flue 相同的社区服务，构建时可用
         // -PflueWatchStoreBaseUrl=https://host/api 覆盖。

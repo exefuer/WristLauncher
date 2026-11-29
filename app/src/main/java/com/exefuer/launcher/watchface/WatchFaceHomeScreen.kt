@@ -350,7 +350,7 @@ fun WatchFaceHomeScreen(
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onOpenApps,
+                            onClick = {},
                             onLongClick = { pickerVisible = true },
                         ),
                 ) {
@@ -372,7 +372,7 @@ fun WatchFaceHomeScreen(
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onOpenApps,
+                            onClick = {},
                             onLongClick = { pickerVisible = true },
                         ),
                 ) {
@@ -410,7 +410,7 @@ fun WatchFaceHomeScreen(
         } else {
             BuiltinDigitalWatchFace(
                 modifier = Modifier.fillMaxSize(),
-                onClick = onOpenApps,
+                onClick = {},
                 onLongClick = { pickerVisible = true },
                 // 被小组件页 / 应用列表 / 控制中心盖住、或熄屏时冻结秒针与轮询
                 active = faceVisible,
