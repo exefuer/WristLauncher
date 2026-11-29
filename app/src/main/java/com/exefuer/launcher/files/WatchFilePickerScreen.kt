@@ -107,6 +107,28 @@ fun WatchFilePickerScreen(
         }
     }
 
+    // 进入选择器就自动申请一次存储权限（这是 D:\Project\4 里腕上小纸条的做法）
+    LaunchedEffect(Unit) {
+        if (!hasStoragePermission) {
+            permissionLauncher.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    // Android 11+：/sdcard 列表为空时提示授予「所有文件访问权限」
+    var needsAllFiles by remember {
+        mutableStateOf(
+            android.os.Build.VERSION.SDK_INT >= 30 &&
+                !android.os.Environment.isExternalStorageManager(),
+        )
+    }
+    val allFilesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) {
+        needsAllFiles = android.os.Build.VERSION.SDK_INT >= 30 &&
+            !android.os.Environment.isExternalStorageManager()
+        reloadToken++
+    }
+
     LaunchedEffect(currentDir, reloadToken) {
         val dir = currentDir ?: return@LaunchedEffect
         loading = true
@@ -161,6 +183,34 @@ fun WatchFilePickerScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+
+                if (needsAllFiles) {
+                    item {
+                        PickerRow(
+                            title = "授予所有文件访问权限",
+                            subtitle = "Android 11+ 读取 /sdcard 需要它",
+                            isDirectory = false,
+                            containerColor = palette,
+                            onClick = {
+                                runCatching {
+                                    val intent = android.content.Intent(
+                                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        android.net.Uri.parse("package:" + context.packageName),
+                                    )
+                                    allFilesLauncher.launch(intent)
+                                }.onFailure {
+                                    runCatching {
+                                        allFilesLauncher.launch(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION,
+                                            ),
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
 
                 if (!hasStoragePermission) {
