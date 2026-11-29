@@ -28,8 +28,14 @@ object WatchFaceStore {
     )
 
     /** 扫描已安装的 Watchmaker 表盘（IO 操作，请在后台线程调用）。 */
-    fun installed(context: Context): List<WatchFaceDescriptor> =
-        runCatching { WatchmakerWatchFaceStorage.scan(context) }.getOrDefault(emptyList())
+    fun installed(context: Context): List<WatchFaceDescriptor> {
+        val watchmaker = runCatching { WatchmakerWatchFaceStorage.scan(context) }.getOrDefault(emptyList())
+        // Lunch 表盘是独立 APK，扫描失败不影响其它表盘
+        val lunch = runCatching {
+            com.exefuer.launcher.watchface.lunch.LunchWatchFaceSupport.scan(context)
+        }.getOrDefault(emptyList())
+        return watchmaker + lunch
+    }
 
     /** 当前选中的表盘 id；未选择时是内置表盘。 */
     fun selectedId(context: Context): String =
@@ -58,6 +64,8 @@ object WatchFaceStore {
 
     /** 删除一块表盘，若删的是当前选中项则回退到内置表盘。 */
     fun delete(context: Context, descriptor: WatchFaceDescriptor): Boolean {
+        // Lunch 表盘是独立 APK：这里不能删，交给系统卸载
+        if (descriptor.isLunch) return false
         val removed = WatchmakerWatchFaceStorage.delete(context, descriptor)
         if (removed && selectedId(context) == descriptor.id) {
             select(context, BUILTIN_DIGITAL_ID)

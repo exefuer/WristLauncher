@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="腕启 Lunch 表盘示例"
+        android:icon="@drawable/preview"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+
+        <!-- 占位 Activity：只用于让启动器发现这块表盘 -->
+        <activity
+            android:name=".StubActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.dudu.wearlauncher.WATCHFACE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

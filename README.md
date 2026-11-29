@@ -44,7 +44,7 @@
 
 ### 表盘
 
-- 支持 Watchmaker `.watch` 标准表盘（自带渲染引擎，`com/flue/launcher/watchface/**`），内置数字表盘兜底；
+- 支持 Watchmaker `.watch` 标准表盘（自带渲染引擎，`com/flue/launcher/watchface/**`）、**Lunch 表盘**（第三方 APK 插件，见 [docs/lunch-faces.md](docs/lunch-faces.md)），内置数字表盘兜底；
 - 表盘商店、导入 `.watch`；
 - 表冠：**顺时针 → 应用列表**、**逆时针 → 控制中心**；
 - 非表盘界面自动**停帧**（表盘帧循环 `cancelTicks`），熄屏同样停。
@@ -91,6 +91,7 @@ echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 ```
 app/             启动器本体（表盘、应用列表、控制中心、小组件宿主）
 widget-api/      第三方小组件协议库（AIDL + 数据模型），发布为 AAR
+sample-lunch-face/  Lunch 表盘示例（第三方 APK 形式，装到表上就能在腕启里选到）
 sample-widget/   接入示例工程（可独立编译安装）
 docs/            文档与截图
 cnwearoverlay/   子模块：网络通话相关 overlay（可选，不影响构建）

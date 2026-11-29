@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -336,7 +338,30 @@ fun WatchFaceHomeScreen(
             // 表盘本体是 AndroidView 会吃掉点击，所以用 Initial 阶段旁听。
             .then(gestureModifier),
     ) {
-        if (useWatchmaker && !pickerVisible && !importPickerVisible) {
+        if (selected?.isLunch == true) {
+            // Lunch 表盘：第三方 APK 里的 FrameLayout，用插件自己的 context 实例化
+            if (pickerVisible || importPickerVisible || drawerOpen) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+            } else {
+                // 插件 View 自己不懂长按，这里补一层：点击进应用列表、长按选表盘
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenApps,
+                            onLongClick = { pickerVisible = true },
+                        ),
+                ) {
+                    com.exefuer.launcher.watchface.lunch.LunchWatchFaceHost(
+                        descriptor = selected!!,
+                        isFaceVisible = faceVisible,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        } else if (useWatchmaker && !pickerVisible && !importPickerVisible) {
             WatchmakerWatchFaceHost(
                 descriptor = selected,
                 // 非前台时停掉 Watchmaker 的帧循环（渲染器见 faceVisible=false 会 cancelTicks），

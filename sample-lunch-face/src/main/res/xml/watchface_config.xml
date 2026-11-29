@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config
+    preview="preview"
+    name="腕启示例表盘"
+    watchface="com.exefuer.lunchface.WatchFaceImpl"
+    settings_activity=""
+/>

@@ -12,6 +12,9 @@ enum class WatchFaceType {
 
     /** Native Watchmaker 1.0/Studio 2.0 archive. */
     WATCHMAKER,
+
+    /** Lunch 生态的表盘：第三方 APK，实现 com.dudu.wearlauncher.model.WatchFace。 */
+    LUNCH,
 }
 
 /** 一块表盘的元数据。 */
@@ -29,5 +32,6 @@ data class WatchFaceDescriptor(
     val isBuiltin: Boolean get() = type == WatchFaceType.BUILTIN
     val isJbWatch: Boolean get() = type == WatchFaceType.JBWATCH
     val isWatchmaker: Boolean get() = type == WatchFaceType.WATCHMAKER
+    val isLunch: Boolean get() = type == WatchFaceType.LUNCH
     val stableKey: String get() = id
 }

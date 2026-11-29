@@ -28,4 +28,5 @@ include(":app")
 include(":widget-api")
 // 演示第三方接入的示例应用（独立 APK，装到手表上就能在腕启的小组件页里看到）
 include(":sample-widget")
- 
+// Lunch 表盘示例（第三方 APK 形式）：装到手表上，腕启的表盘选择器里就能看到
+include(":sample-lunch-face")
