@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.exefuer.launcher.weather.WeatherApi
 import com.flue.launcher.watchface.WatchFaceDescriptor
 import kotlinx.coroutines.delay
 import java.io.File
@@ -43,6 +44,9 @@ fun VelaRenderedFace(
     val context = LocalContext.current
     val face = remember(descriptor.id) { loadFace(descriptor) }
     val clock = rememberClockKey()
+    val weather = remember(clock / 60_000L) {
+        readWeather(context).also { android.util.Log.d("VelaWeather", "temp=${it?.temperature} high=${it?.high} low=${it?.low}") }
+    }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         val loaded = face ?: return@Box
@@ -62,7 +66,7 @@ fun VelaRenderedFace(
                         drawScaled(img, element.x, element.y, scale, offsetX, offsetY)
                     }
                     7 -> {
-                        val value = resolveValue(element, battery)
+                        val value = resolveValue(element, battery, weather)
                         if (value >= 0) drawWidget(element, value, loaded, scale, offsetX, offsetY)
                     }
                 }
@@ -110,7 +114,7 @@ private fun loadFace(descriptor: WatchFaceDescriptor): LoadedFace? {
  * 只白名单里这些是确认过的：别的来源（步数/心率/天气/农历/日出日落…）
  * 一旦猜错就会把一张文字图当成数字贴出来，看起来就是“错位/花屏”，所以宁可不画。
  */
-private fun resolveValue(element: VelaElement, battery: Int): Int {
+private fun resolveValue(element: VelaElement, battery: Int, weather: WeatherValues?): Int {
     val now = Calendar.getInstance()
     return when {
         element.src == 0x11 && element.sub == 0x08 -> now.get(Calendar.HOUR_OF_DAY)
@@ -120,6 +124,10 @@ private fun resolveValue(element: VelaElement, battery: Int): Int {
         element.src == 0x12 && element.sub == 0x18 -> now.get(Calendar.DAY_OF_MONTH)
         element.src == 0x12 && element.sub == 0x20 -> now.get(Calendar.DAY_OF_WEEK) - 1
         element.src == 0x41 -> battery
+        // 天气：0x31=当前温度图标/温度，0x32=今日高/低温
+        element.src == 0x31 && element.sub == 0x20 -> weather?.temperature ?: -1
+        element.src == 0x32 && element.sub == 0x20 -> weather?.high ?: -1
+        element.src == 0x32 && element.sub == 0x18 -> weather?.low ?: -1
         else -> -1
     }
 }
@@ -151,6 +159,13 @@ private fun DrawScope.drawWidget(
         value.toString()
     }
     // 逐位贴图：每位按自己的图宽推进（数字图并不等宽），再叠加 spacing
+    val widths = text.map { ch ->
+        val d = ch - '0'
+        if (d in 0..9) list.getOrNull(d)?.width ?: 0 else 0
+    }
+    val totalWidth = widths.sum() + element.spacing * (text.length - 1).coerceAtLeast(0)
+    // align 字段的实际语义还没确认（时间控件也全是 align=1，说明它不是"右对齐"），
+    // 先统一按左边缘画，实测这样时间/日期位置是对的。
     var x = element.x
     text.forEach { ch ->
         val digit = ch - '0'
@@ -178,6 +193,19 @@ private fun DrawScope.drawScaled(
         filterQuality = FilterQuality.Low,
     )
 }
+
+private data class WeatherValues(val temperature: Int, val high: Int?, val low: Int?)
+
+private fun readWeather(context: Context): WeatherValues? = runCatching {
+    val now = WeatherApi.current(context) ?: return@runCatching null
+    val temp = now.temperatureText.filter { it.isDigit() || it == '-' }.toIntOrNull()
+        ?: return@runCatching null
+    WeatherValues(
+        temperature = temp,
+        high = now.highText?.filter { it.isDigit() || it == '-' }?.toIntOrNull(),
+        low = now.lowText?.filter { it.isDigit() || it == '-' }?.toIntOrNull(),
+    )
+}.getOrNull()
 
 private fun readBattery(context: Context): Int {
     val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
