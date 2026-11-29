@@ -147,6 +147,7 @@ private fun resolveValue(element: VelaElement, battery: Int, weather: WeatherVal
         element.src == 0x12 && element.sub == 0x10 -> now.get(Calendar.MONTH) + 1
         element.src == 0x12 && element.sub == 0x18 -> now.get(Calendar.DAY_OF_MONTH)
         element.src == 0x12 && element.sub == 0x20 -> now.get(Calendar.DAY_OF_WEEK) - 1
+        element.src == 0x31 && element.sub == 0x30 -> weather?.iconIndex ?: -1
         element.src == 0x41 -> battery
         // 天气：0x31=当前温度图标/温度，0x32=今日高/低温
         element.src == 0x31 && element.sub == 0x20 -> weather?.temperature ?: -1
@@ -247,7 +248,7 @@ private fun DrawScope.drawScaled(
     )
 }
 
-private data class WeatherValues(val temperature: Int, val high: Int?, val low: Int?)
+private data class WeatherValues(val temperature: Int, val high: Int?, val low: Int?, val iconIndex: Int)
 
 private fun readWeather(context: Context): WeatherValues? = runCatching {
     val now = WeatherApi.current(context) ?: return@runCatching null
@@ -257,8 +258,25 @@ private fun readWeather(context: Context): WeatherValues? = runCatching {
         temperature = temp,
         high = now.highText?.filter { it.isDigit() || it == '-' }?.toIntOrNull(),
         low = now.lowText?.filter { it.isDigit() || it == '-' }?.toIntOrNull(),
+        iconIndex = weatherIconIndex(now.condition),
     )
 }.getOrNull()
+
+/** 天气现象 → 表盘图标序号（各表盘顺序略有差异，这里按 Vela 常见的 8 格顺序）。 */
+private fun weatherIconIndex(condition: String?): Int {
+    val c = condition.orEmpty().lowercase()
+    return when {
+        c.contains("thunder") || c.contains("雷") -> 4
+        c.contains("snow") || c.contains("sleet") || c.contains("雪") -> 5
+        c.contains("rain") || c.contains("drizzle") || c.contains("shower") || c.contains("雨") -> 3
+        c.contains("fog") || c.contains("haze") || c.contains("mist") || c.contains("雾") || c.contains("霾") -> 6
+        c.contains("wind") || c.contains("风") -> 7
+        c.contains("overcast") || c.contains("阴") -> 2
+        c.contains("cloud") || c.contains("partly") || c.contains("多云") -> 1
+        c.contains("clear") || c.contains("sunny") || c.contains("晴") -> 0
+        else -> 0
+    }
+}
 
 private fun readBattery(context: Context): Int {
     val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
