@@ -75,3 +75,13 @@
 - **应用列表**（线性列表 / 纯图标蜂窝，不含旧蜂窝）：正常滚动；**已经在顶部**时继续**逆时针** → 回表盘；
 - **控制中心**：**顺时针** → 收起、回表盘；
 - 旧蜂窝（经典鱼眼蜂窝）：保持原样，不参与方向语义。
+
+## 应用抽屉（HyperWear）
+
+设备上装了 `com.hyperwear.launcher` 时，样式列表里会多出一项 **「应用抽屉」**（`AppListViewStyle.HYPERWEAR`）：
+
+- 打开应用列表 = 拉起 HyperWear 的 `android.intent.action.ALL_APPS`（它的 MainActivity，即应用抽屉）；
+- 从 HyperWear 返回后（本页重新 RESUMED）自动并回表盘，不用手动退出；
+- 卸载 HyperWear 后：`load()` 会把存着的 HYPERWEAR 自动回落成「蜂窝」，切换列表里也不再出现该项。
+
+检测与 Intent 构造在 `AppViewPreferences.isHyperwearAvailable()` / `resolveHyperwearDrawer()`。

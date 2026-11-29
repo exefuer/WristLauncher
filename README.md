@@ -56,6 +56,7 @@
 | 蜂窝 | 经典鱼眼蜂窝：Canvas 绘制，按到中心的距离缩放/淡出 |
 | 图标 | 纯图标蜂窝：一行 3 / 4 交替，几何与鱼眼算法移植自 [Flue](https://github.com/xumidcm/Flue-next) |
 | 列表 | 线性列表：图标 + 名称，长按排序 |
+| 应用抽屉 | 设备上装了 [HyperWear](https://github.com/)（com.hyperwear.launcher）时出现：直接拉起它的应用抽屉，返回后回到表盘 |
 
 底部 `EdgeButton` 在列表与图标蜂窝之间快速切换；到顶后表冠逆时针回表盘。详见 [docs/app-list.md](docs/app-list.md)。
 
