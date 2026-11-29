@@ -142,16 +142,15 @@ private fun DrawScope.drawWidget(
     } else {
         value.toString()
     }
+    // 逐位贴图：每位按自己的图宽推进（数字图并不等宽），再叠加 spacing
     var x = element.x
-    val digitWidth = list.firstOrNull()?.width ?: 0
-    val step = digitWidth + element.spacing
     text.forEach { ch ->
         val digit = ch - '0'
         if (digit in 0..9) {
             val img = list.getOrNull(digit) ?: return
             drawScaled(img, x, element.y, scale, offsetX, offsetY)
+            x += img.width + element.spacing
         }
-        x += step
     }
 }
 
