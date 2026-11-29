@@ -338,7 +338,17 @@ fun WatchFaceHomeScreen(
             // 表盘本体是 AndroidView 会吃掉点击，所以用 Initial 阶段旁听。
             .then(gestureModifier),
     ) {
-        if (selected?.isLunch == true) {
+        if (selected?.isVela == true) {
+            // 小米 Vela 表盘（.bin）：第一阶段按预览图静态渲染
+            if (pickerVisible || importPickerVisible || drawerOpen) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+            } else {
+                com.exefuer.launcher.watchface.vela.VelaWatchFaceHost(
+                    descriptor = selected!!,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else if (selected?.isLunch == true) {
             // Lunch 表盘：第三方 APK 里的 FrameLayout，用插件自己的 context 实例化
             if (pickerVisible || importPickerVisible || drawerOpen) {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black))

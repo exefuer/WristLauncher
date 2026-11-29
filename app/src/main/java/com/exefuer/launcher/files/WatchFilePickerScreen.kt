@@ -58,7 +58,7 @@ private sealed interface PickerEntry {
  * 自带的文件选择器（Wear OS 没有系统文件选择器）。
  *
  * 从「下载 / 存储根目录 / 应用文件目录」三个入口进入，列目录、进子目录，只把
- * `.watch` 文件当成可选项；选中后通过 [onPicked] 交给调用方导入。
+ * `.watch`（Watchmaker）与 `.bin`（小米 Vela）文件当成可选项；选中后交给调用方导入。
  *
  * 读取整个 `/sdcard` 需要「所有文件访问权限」，没有时会显示一行授予入口。
  */
@@ -149,7 +149,7 @@ fun WatchFilePickerScreen(
                     ListHeader(
                         modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
                         transformation = SurfaceTransformation(spec),
-                    ) { Text("选择 .watch 文件") }
+                    ) { Text("选择表盘文件") }
                 }
 
                 item {
@@ -234,7 +234,7 @@ fun WatchFilePickerScreen(
                 } else if (errorText != null) {
                     item { Hint(errorText!!, Color(0xFFFF8A80)) }
                 } else if (entries.isEmpty()) {
-                    item { Hint("这个目录里没有 .watch 文件") }
+                    item { Hint("这个目录里没有表盘文件（.watch / .bin）") }
                 }
             }
         }

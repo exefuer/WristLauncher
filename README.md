@@ -44,7 +44,7 @@
 
 ### 表盘
 
-- 支持 Watchmaker `.watch` 标准表盘（自带渲染引擎，`com/flue/launcher/watchface/**`）、**Lunch 表盘**（第三方 APK 插件，见 [docs/lunch-faces.md](docs/lunch-faces.md)），内置数字表盘兜底；
+- 支持 Watchmaker `.watch` 标准表盘（自带渲染引擎，`com/flue/launcher/watchface/**`）、**Lunch 表盘**（第三方 APK 插件，见 [docs/lunch-faces.md](docs/lunch-faces.md)）、**小米 Vela 表盘**（`.bin`，预览图静态渲染，见 [docs/vela-faces.md](docs/vela-faces.md)），内置数字表盘兜底；
 - 表盘商店、导入 `.watch`；
 - 表冠：**顺时针 → 应用列表**、**逆时针 → 控制中心**；
 - 非表盘界面自动**停帧**（表盘帧循环 `cancelTicks`），熄屏同样停。

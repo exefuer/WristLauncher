@@ -15,6 +15,9 @@ enum class WatchFaceType {
 
     /** Lunch 生态的表盘：第三方 APK，实现 com.dudu.wearlauncher.model.WatchFace。 */
     LUNCH,
+
+    /** 小米 Vela 表盘：手环/手表用的 `.bin` 包。 */
+    VELA,
 }
 
 /** 一块表盘的元数据。 */
@@ -33,5 +36,6 @@ data class WatchFaceDescriptor(
     val isJbWatch: Boolean get() = type == WatchFaceType.JBWATCH
     val isWatchmaker: Boolean get() = type == WatchFaceType.WATCHMAKER
     val isLunch: Boolean get() = type == WatchFaceType.LUNCH
+    val isVela: Boolean get() = type == WatchFaceType.VELA
     val stableKey: String get() = id
 }
