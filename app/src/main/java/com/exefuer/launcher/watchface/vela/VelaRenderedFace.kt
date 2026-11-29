@@ -104,7 +104,12 @@ private fun loadFace(descriptor: WatchFaceDescriptor): LoadedFace? {
     return LoadedFace(def, images, lists)
 }
 
-/** dataSrc -> 当前值；-1 表示不认识的来源。 */
+/**
+ * dataSrc -> 当前值；-1 表示**不认识的来源，直接不画**。
+ *
+ * 只白名单里这些是确认过的：别的来源（步数/心率/天气/农历/日出日落…）
+ * 一旦猜错就会把一张文字图当成数字贴出来，看起来就是“错位/花屏”，所以宁可不画。
+ */
 private fun resolveValue(element: VelaElement, battery: Int): Int {
     val now = Calendar.getInstance()
     return when {
@@ -128,6 +133,9 @@ private fun DrawScope.drawWidget(
     offsetY: Float,
 ) {
     val list = face.lists[element.listRef] ?: return
+    if (list.isEmpty()) return
+    // 数字控件要求图组里至少有 10 张（0-9），否则那是文字/图标图组，不画
+    if (element.widgetKind == 0x10 && list.size < 10) return
     if (element.widgetKind != 0x10 && element.imageIndexList.isEmpty()) return
 
     if (element.widgetKind == 0x20) {

@@ -343,10 +343,22 @@ fun WatchFaceHomeScreen(
             if (pickerVisible || importPickerVisible || drawerOpen) {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black))
             } else {
-                com.exefuer.launcher.watchface.vela.VelaRenderedFace(
-                    descriptor = selected!!,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                // Vela 渲染是 Compose，长按/点击和外层手势要自己补
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenApps,
+                            onLongClick = { pickerVisible = true },
+                        ),
+                ) {
+                    com.exefuer.launcher.watchface.vela.VelaRenderedFace(
+                        descriptor = selected!!,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         } else if (selected?.isLunch == true) {
             // Lunch 表盘：第三方 APK 里的 FrameLayout，用插件自己的 context 实例化
