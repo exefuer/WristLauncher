@@ -50,7 +50,41 @@ object VelaBinReader {
         )
     }.getOrNull()
 
+    /**
+     * 把表盘头里的各段（元素 / 单图 / 图组 / 动画 / JS / 控件属性）的
+     * 数量与偏移整理成文本，用于确认结构、给后续元素渲染做依据。
+     */
+    fun dumpSections(file: File): String = runCatching {
+        val data = file.readBytes()
+        if (data.size < HEADER_SIZE) return@runCatching "too small"
+        val faceCount = i16(data, 0x1C).coerceAtLeast(1)
+        val sb = StringBuilder()
+        sb.appendLine("size=${data.size} faceCount=$faceCount styleCount=${i16(data, 0x1E)}")
+        // 命名表盘：每个表盘头 0x58 + 名字块 0x48
+        val named = faceCount > 1 && 0xA8 + 0x58 + 0x48 + 0x58 <= data.size &&
+            u8(data, 0xA8 + 0x58 + 0x48 + 3) == 0x80
+        sb.appendLine("namedFaces=$named")
+        for (i in 0 until minOf(faceCount, 3)) {
+            val h = 0xA8 + i * 0x58 + (if (named) i * 0x48 else 0)
+            if (h + 0x58 > data.size) break
+            sb.append("face[$i] header=").append(Integer.toHexString(h))
+            for ((label, off) in listOf(
+                "elements" to 0x08, "images" to 0x18, "lists" to 0x20,
+                "anim" to 0x28, "js" to 0x30, "prop7" to 0x40,
+            )) {
+                val count = i32(data, h + off)
+                val ptr = i32(data, h + off + 4)
+                sb.append(" | ").append(label).append("=").append(count)
+                    .append("@").append(Integer.toHexString(ptr))
+            }
+            sb.appendLine()
+        }
+        sb.toString()
+    }.getOrDefault("dump failed")
+
     // ---------------------------------------------------------------- 图片块
+
+    internal fun decodeBlock(b: ByteArray, off: Int): Bitmap? = decodeImageBlock(b, off)
 
     private fun decodeImageBlock(b: ByteArray, off: Int): Bitmap? {
         if (off + 12 > b.size) return null
@@ -65,7 +99,7 @@ object VelaBinReader {
         return decodePixels(b, start, len.coerceAtMost(b.size - start), w, h, sign)
     }
 
-    private fun decodePixels(b: ByteArray, off: Int, len: Int, w: Int, h: Int, sign: Int): Bitmap? {
+    internal fun decodePixels(b: ByteArray, off: Int, len: Int, w: Int, h: Int, sign: Int): Bitmap? {
         var pixels: ByteArray
         var bpp: Int
         val rle = len >= 8 && u8(b, off) == 0xE0 && u8(b, off + 1) == 0x21 &&

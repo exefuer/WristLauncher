@@ -343,7 +343,7 @@ fun WatchFaceHomeScreen(
             if (pickerVisible || importPickerVisible || drawerOpen) {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black))
             } else {
-                com.exefuer.launcher.watchface.vela.VelaWatchFaceHost(
+                com.exefuer.launcher.watchface.vela.VelaRenderedFace(
                     descriptor = selected!!,
                     modifier = Modifier.fillMaxSize(),
                 )

@@ -32,8 +32,27 @@ object VelaFaceStore {
 
     fun dir(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }
 
+    /**
+     * 免存储权限的投放目录：`/sdcard/Android/data/<包名>/files/vela/`。
+     * 用户把 `.bin` 丢进来，下次扫表盘时自动导入（不需要 READ_EXTERNAL_STORAGE）。
+     */
+    fun inbox(context: Context): File? =
+        context.getExternalFilesDir("vela")?.apply { mkdirs() }
+
+    /** 把投放目录里的 .bin 全部导入（已导入过的按同名目录跳过）。 */
+    private fun importInbox(context: Context) {
+        val box = inbox(context) ?: return
+        val bins = box.listFiles { f -> f.isFile && f.name.endsWith(".bin", ignoreCase = true) } ?: return
+        for (bin in bins) {
+            val target = File(dir(context), bin.nameWithoutExtension.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+            if (File(target, "face.bin").exists()) continue
+            runCatching { import(context, bin) }
+        }
+    }
+
     /** 扫描已导入的 Vela 表盘。 */
     fun scan(context: Context): List<WatchFaceDescriptor> {
+        importInbox(context)
         val root = dir(context)
         val faces = root.listFiles()?.filter { it.isDirectory } ?: return emptyList()
         return faces.mapNotNull { faceDir ->
@@ -59,6 +78,11 @@ object VelaFaceStore {
         val safeName = info.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { info.id }
         val target = File(dir(context), safeName).apply { mkdirs() }
         file.copyTo(File(target, "face.bin"), overwrite = true)
+        // 结构快照：给后续元素渲染核对用
+        runCatching {
+            File(target, "sections.txt").writeText(VelaBinReader.dumpSections(file))
+            File(target, "elements.txt").writeText(VelaDefReader.describe(file))
+        }
         info.preview?.let { bitmap ->
             runCatching {
                 java.io.FileOutputStream(File(target, "preview.png")).use {
