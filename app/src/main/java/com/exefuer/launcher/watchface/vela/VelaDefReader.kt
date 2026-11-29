@@ -20,6 +20,11 @@ data class VelaElement(
     val widgetKind: Int = 0, // 7 号元素的控件类型（0x10 数字 / 0x20 图组 / 0x30 指针）
     val listRef: Int = 0,   // 指向图组
     val imageIndexList: List<Int> = emptyList(),
+    // 指针控件（widgetKind = 0x30）
+    val maxValue: Int = 0,
+    val allAngle: Int = 0,     // 总角度，单位 1/100 度（3600 = 360°）
+    val pivotX: Int = 0,
+    val pivotY: Int = 0,
 )
 
 data class VelaImage(val index: Int, val bitmap: Bitmap?)
@@ -72,6 +77,10 @@ object VelaDefReader {
             var align = 0
             var listRef = 0
             var widgetKind = 0
+            var maxValue = 0
+            var allAngle = 0
+            var pivotX = 0
+            var pivotY = 0
             var imageIndexList = emptyList<Int>()
             var src = d[p + 1].toInt() and 0xFF
             var sub = d[p].toInt() and 0xFF
@@ -90,6 +99,14 @@ object VelaDefReader {
                             align = d[q + 3].toInt() and 3
                             spacing = d[q + 13].toByte().toInt()
                             if ((d[q + 11].toInt() and 0xFF) == 3) listRef = i24(d, q + 8)
+                        }
+                        0x30 -> {
+                            // 指针：单图 + 旋转中心 + 总角度
+                            if ((d[q + 11].toInt() and 0xFF) == 2) listRef = i24(d, q + 8)
+                            maxValue = d[q + 17].toInt() and 0xFF
+                            pivotX = i16(d, q + 20)
+                            pivotY = i16(d, q + 22)
+                            allAngle = i16(d, q + 26)
                         }
                         0x20 -> {
                             if ((d[q + 11].toInt() and 0xFF) == 3) listRef = i24(d, q + 8)
@@ -120,6 +137,10 @@ object VelaDefReader {
                 widgetKind = widgetKind,
                 listRef = listRef,
                 imageIndexList = imageIndexList,
+                maxValue = maxValue,
+                allAngle = allAngle,
+                pivotX = pivotX,
+                pivotY = pivotY,
             )
         }
 

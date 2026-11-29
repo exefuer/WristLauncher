@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -78,7 +79,13 @@ fun VelaRenderedFace(
                     }
                     7 -> {
                         val value = resolveValue(element, battery, weather)
-                        if (value >= 0) drawWidget(element, value, loaded, scale, offsetX, offsetY)
+                        if (value >= 0) {
+                            if (element.widgetKind == 0x30) {
+                                drawPointer(element, value, loaded, scale, offsetX, offsetY)
+                            } else {
+                                drawWidget(element, value, loaded, scale, offsetX, offsetY)
+                            }
+                        }
                     }
                 }
             }
@@ -142,6 +149,27 @@ private fun resolveValue(element: VelaElement, battery: Int, weather: WeatherVal
         element.src == 0x32 && element.sub == 0x20 -> weather?.high ?: -1
         element.src == 0x32 && element.sub == 0x18 -> weather?.low ?: -1
         else -> -1
+    }
+}
+
+/** 指针：绕 (x+pivotX, y+pivotY) 旋转 `value/max*allAngle/100` 度。 */
+private fun DrawScope.drawPointer(
+    element: VelaElement,
+    value: Int,
+    face: LoadedFace,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+) {
+    val image = face.images[element.listRef] ?: return
+    if (element.maxValue <= 0 || element.allAngle == 0) return
+    val degrees = value.toFloat() / element.maxValue * (element.allAngle / 100f)
+    val pivot = androidx.compose.ui.geometry.Offset(
+        element.x * scale + offsetX + element.pivotX * scale,
+        element.y * scale + offsetY + element.pivotY * scale,
+    )
+    rotate(degrees = degrees, pivot = pivot) {
+        drawScaled(image, element.x, element.y, scale, offsetX, offsetY)
     }
 }
 
