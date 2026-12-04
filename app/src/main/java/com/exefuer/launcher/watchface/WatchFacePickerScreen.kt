@@ -175,7 +175,8 @@ fun WatchFacePickerScreen(
 
         pendingDelete?.let { target ->
             DeleteConfirmDialog(
-                name = target.displayName,
+                descriptor = target,
+                roundScreen = roundScreen,
                 onConfirm = {
                     onDelete(target)
                     pendingDelete = null
@@ -187,9 +188,8 @@ fun WatchFacePickerScreen(
         }
 
         // 横向 MD3 进度条：底部居中（4dp 高、圆角、轨道 + 指示条），代替分页圆点
-        // 横向 MD3 进度条：底部居中（4dp 高、圆角、轨道 + 指示条），代替分页圆点
         val progressColor = MaterialTheme.colorScheme.primary
-        androidx.compose.foundation.Canvas(
+        if (pendingDelete == null) androidx.compose.foundation.Canvas(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(0.56f)
@@ -495,50 +495,77 @@ internal fun WatchFaceDescriptor.shortSummary(): String =
         .replace(" 个图层", " 层")
         .ifBlank { "Watchmaker 表盘" }
 
-/** 删除确认：Wear 没有系统对话框，这里做一个全屏遮罩 + 两个按钮。 */
+/** 删除确认：Wear Compose 列表样式 —— 名称、预览图、删除（淡红）、取消。 */
 @Composable
 private fun DeleteConfirmDialog(
-    name: String,
+    descriptor: WatchFaceDescriptor,
+    roundScreen: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = MaterialTheme.shapes.large,
-                )
-                .padding(vertical = 14.dp, horizontal = 12.dp),
-        ) {
-            Text(
-                text = "删除表盘",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-            )
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text("删除") }
-            TextButton(onClick = onDismiss) { Text("取消") }
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+
+    AppScaffold(timeText = {}) {
+        ScreenScaffold(scrollState = listState) { padding ->
+            TransformingLazyColumn(state = listState, contentPadding = padding) {
+                item {
+                    ListHeader(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec),
+                    ) {
+                        Text(
+                            text = descriptor.displayName,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                item {
+                    FacePreview(
+                        descriptor = descriptor,
+                        roundScreen = roundScreen,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(112.dp)
+                            .transformedHeight(this, spec),
+                    )
+                }
+
+                item {
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, spec),
+                        colors = ButtonDefaults.buttonColors(
+                            // 淡红色：把主题的 error 往白色提亮，得到浅粉红
+                            containerColor = androidx.compose.ui.graphics.lerp(
+                                MaterialTheme.colorScheme.error,
+                                Color.White,
+                                0.62f,
+                            ),
+                            contentColor = Color.Black,
+                        ),
+                    ) {
+                        Text("删除")
+                    }
+                }
+
+                item {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, spec),
+                    ) {
+                        Text("取消")
+                    }
+                }
+            }
         }
     }
 }
