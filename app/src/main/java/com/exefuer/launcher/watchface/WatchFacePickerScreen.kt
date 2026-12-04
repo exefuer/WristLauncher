@@ -525,17 +525,6 @@ private fun DeleteConfirmDialog(
                 }
 
                 item {
-                    FacePreview(
-                        descriptor = descriptor,
-                        roundScreen = roundScreen,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(112.dp)
-                            .transformedHeight(this, spec),
-                    )
-                }
-
-                item {
                     Button(
                         onClick = onConfirm,
                         modifier = Modifier
