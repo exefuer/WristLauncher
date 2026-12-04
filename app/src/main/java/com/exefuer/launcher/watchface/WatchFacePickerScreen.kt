@@ -241,7 +241,8 @@ fun WatchFacePickerScreen(
             )
             drawArc(
                 color = progressColor,
-                startAngle = startAngle,
+                // 从左侧（150°）往右增长：f=0 长度为 0，f=1 铺满整段
+                startAngle = startAngle + totalSweep * (1f - fraction),
                 sweepAngle = totalSweep * fraction,
                 useCenter = false,
                 topLeft = topLeft,
