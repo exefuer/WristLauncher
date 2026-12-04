@@ -207,26 +207,49 @@ fun WatchFacePickerScreen(
 
         }
 
-        // 横向 MD3 进度条：底部居中（4dp 高、圆角、轨道 + 指示条），代替分页圆点
+        // 弧形贴边的进度指示器：沿屏幕底部边缘画一段圆弧，按当前页推进
         val progressColor = MaterialTheme.colorScheme.primary
         if (pendingDelete == null) androidx.compose.foundation.Canvas(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.56f)
-                .height(4.dp)
-                .offset(y = (-22).dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
             val fraction = if (pagerState.pageCount <= 1) {
                 1f
             } else {
                 (pagerState.currentPage + 1f) / pagerState.pageCount
             }
-            val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-            drawRoundRect(color = Color(0x40FFFFFF), size = size, cornerRadius = corner)
-            drawRoundRect(
+            val stroke = 4.dp.toPx()
+            val radius = size.minDimension / 2f - stroke * 1.2f
+            val arcSize = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
+            val topLeft = androidx.compose.ui.geometry.Offset(
+                (size.width - radius * 2f) / 2f,
+                (size.height - radius * 2f) / 2f,
+            )
+            // 0° = 3 点钟方向、顺时针；30° → 150° 正好经过正下方
+            val startAngle = 30f
+            val totalSweep = 120f
+            drawArc(
+                color = Color(0x40FFFFFF),
+                startAngle = startAngle,
+                sweepAngle = totalSweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
+            drawArc(
                 color = progressColor,
-                size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height),
-                cornerRadius = corner,
+                startAngle = startAngle,
+                sweepAngle = totalSweep * fraction,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
             )
         }
     }
