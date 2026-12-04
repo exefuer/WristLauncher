@@ -173,16 +173,36 @@ fun WatchFacePickerScreen(
             }
         }
 
-        pendingDelete?.let { target ->
-            DeleteConfirmDialog(
-                descriptor = target,
-                roundScreen = roundScreen,
-                onConfirm = {
-                    onDelete(target)
-                    pendingDelete = null
-                },
-                onDismiss = { pendingDelete = null },
-            )
+        // 删除确认：淡入 + 轻微缩放（页面转场动画）
+        var lastDeleteTarget by remember { mutableStateOf<WatchFaceDescriptor?>(null) }
+        androidx.compose.runtime.LaunchedEffect(pendingDelete) {
+            if (pendingDelete != null) lastDeleteTarget = pendingDelete
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = pendingDelete != null,
+            enter = androidx.compose.animation.fadeIn(
+                animationSpec = androidx.compose.animation.core.tween(180),
+            ) + androidx.compose.animation.scaleIn(
+                animationSpec = androidx.compose.animation.core.tween(180),
+                initialScale = 0.90f,
+            ),
+            exit = androidx.compose.animation.fadeOut(
+                animationSpec = androidx.compose.animation.core.tween(140),
+            ) + androidx.compose.animation.scaleOut(
+                animationSpec = androidx.compose.animation.core.tween(140),
+                targetScale = 0.90f,
+            ),
+        ) {
+            lastDeleteTarget?.let { target ->
+                DeleteConfirmDialog(
+                    descriptor = target,
+                    onConfirm = {
+                        onDelete(target)
+                        pendingDelete = null
+                    },
+                    onDismiss = { pendingDelete = null },
+                )
+            }
         }
 
         }
@@ -499,7 +519,6 @@ internal fun WatchFaceDescriptor.shortSummary(): String =
 @Composable
 private fun DeleteConfirmDialog(
     descriptor: WatchFaceDescriptor,
-    roundScreen: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
