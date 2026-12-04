@@ -34,10 +34,8 @@ object WatchFaceStore {
         val lunch = runCatching {
             com.exefuer.launcher.watchface.lunch.LunchWatchFaceSupport.scan(context)
         }.getOrDefault(emptyList())
-        val vela = runCatching {
-            com.exefuer.launcher.watchface.vela.VelaFaceStore.scan(context)
-        }.getOrDefault(emptyList())
-        return watchmaker + lunch + vela
+        // 从左到右、从老到新：按加入时间升序
+        return (watchmaker + lunch).sortedBy { it.addedAt }
     }
 
     /** 当前选中的表盘 id；未选择时是内置表盘。 */
@@ -64,26 +62,14 @@ object WatchFaceStore {
     /** 导入一个磁盘上的 `.watch` 文件（自带文件选择器用），返回安装后的描述符。 */
     fun import(context: Context, file: java.io.File): Result<WatchFaceDescriptor> =
         runCatching {
-            // 小米 Vela 的 .bin 走另一条解析路径
-            if (file.name.endsWith(".bin", ignoreCase = true) &&
-                com.exefuer.launcher.watchface.vela.VelaBinReader.isVelaBin(file)
-            ) {
-                com.exefuer.launcher.watchface.vela.VelaFaceStore.import(context, file)
-                    ?: error("无法解析 Vela 表盘")
-            } else {
-                WatchmakerWatchFaceStorage.importArchiveFile(context, file)
-            }
+            WatchmakerWatchFaceStorage.importArchiveFile(context, file)
         }
 
     /** 删除一块表盘，若删的是当前选中项则回退到内置表盘。 */
     fun delete(context: Context, descriptor: WatchFaceDescriptor): Boolean {
         // Lunch 表盘是独立 APK：这里不能删，交给系统卸载
         if (descriptor.isLunch) return false
-        if (descriptor.isVela) {
-            val removed = com.exefuer.launcher.watchface.vela.VelaFaceStore.delete(context, descriptor)
-            if (removed && selectedId(context) == descriptor.id) select(context, BUILTIN_DIGITAL_ID)
-            return removed
-        }
+
         val removed = WatchmakerWatchFaceStorage.delete(context, descriptor)
         if (removed && selectedId(context) == descriptor.id) {
             select(context, BUILTIN_DIGITAL_ID)

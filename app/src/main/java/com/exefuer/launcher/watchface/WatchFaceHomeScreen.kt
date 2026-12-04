@@ -338,29 +338,7 @@ fun WatchFaceHomeScreen(
             // 表盘本体是 AndroidView 会吃掉点击，所以用 Initial 阶段旁听。
             .then(gestureModifier),
     ) {
-        if (selected?.isVela == true) {
-            // 小米 Vela 表盘（.bin）：第一阶段按预览图静态渲染
-            if (pickerVisible || importPickerVisible || drawerOpen) {
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-            } else {
-                // Vela 渲染是 Compose，长按/点击和外层手势要自己补
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                            onLongClick = { pickerVisible = true },
-                        ),
-                ) {
-                    com.exefuer.launcher.watchface.vela.VelaRenderedFace(
-                        descriptor = selected!!,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        } else if (selected?.isLunch == true) {
+        if (selected?.isLunch == true) {
             // Lunch 表盘：第三方 APK 里的 FrameLayout，用插件自己的 context 实例化
             if (pickerVisible || importPickerVisible || drawerOpen) {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black))
@@ -463,6 +441,16 @@ fun WatchFaceHomeScreen(
                 },
                 onDismiss = { pickerVisible = false },
                 onMore = { actionsVisible = true },
+                onDelete = { descriptor ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { WatchFaceStore.delete(context, descriptor) }
+                        if (selectedId == descriptor.id) {
+                            selectedId = WatchFaceStore.BUILTIN_DIGITAL_ID
+                        }
+                        failedFaceId = null
+                        reloadToken++
+                    }
+                },
             )
         }
     }

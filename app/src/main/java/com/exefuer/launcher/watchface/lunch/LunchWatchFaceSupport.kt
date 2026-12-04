@@ -71,6 +71,10 @@ object LunchWatchFaceSupport {
                     author = null,
                     sourceDirPath = null,
                     supportsSettings = !info.settingsActivity.isNullOrBlank(),
+                    addedAt = runCatching {
+                        @Suppress("DEPRECATION")
+                        pm.getPackageInfo(pkg, 0).firstInstallTime
+                    }.getOrDefault(0L),
                 )
             }
         }

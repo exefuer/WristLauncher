@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import com.exefuer.launcher.rememberResumeTick
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,6 +85,7 @@ fun WatchFacePickerScreen(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
     onMore: () -> Unit,
+    onDelete: (WatchFaceDescriptor) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 第一页永远是内置数字表盘，后面是已安装的 .watch 表盘。
@@ -92,6 +99,7 @@ fun WatchFacePickerScreen(
     )
 
     val roundScreen = LocalConfiguration.current.isScreenRound
+    var pendingDelete by remember { mutableStateOf<WatchFaceDescriptor?>(null) }
 
     // 表冠：转一格（累计到阈值）就翻到下一块表盘，一格只翻一页
     val rotaryFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -126,35 +134,80 @@ fun WatchFacePickerScreen(
     BackHandler(onBack = onDismiss)
 
     AppScaffold(timeText = {}) {
+        Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPagerScaffold(pagerState = pagerState, pageIndicator = null) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = modifier
-                    .fillMaxSize()
-                    .requestFocusOnHierarchyActive()
-                    .rotaryScrollable(rotaryBehavior, focusRequester = rotaryFocusRequester),
-                contentPadding = PaddingValues(all = 22.dp),
-                // 表冠由上面的自定义行为接管，pager 自身的 rotary 关掉避免双重滚动
-                rotaryScrollableBehavior = null,
-            ) { page ->
-                val descriptor = installed.getOrNull(page - 1)
-                val isSelected = if (descriptor == null) {
-                    selectedId == WatchFaceStore.BUILTIN_DIGITAL_ID
-                } else {
-                    descriptor.id == selectedId
+            // 从别处返回后表冠焦点会丢：用 resumeTick 重建一次容器（应用列表页也是这么做的）
+            val resumeTick = rememberResumeTick()
+            androidx.compose.runtime.key(resumeTick) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = modifier
+                        .fillMaxSize()
+                        .requestFocusOnHierarchyActive()
+                        .rotaryScrollable(rotaryBehavior, focusRequester = rotaryFocusRequester),
+                    contentPadding = PaddingValues(all = 22.dp),
+                    // 表冠由上面的自定义行为接管，pager 自身的 rotary 关掉避免双重滚动
+                    rotaryScrollableBehavior = null,
+                ) { page ->
+                    val descriptor = installed.getOrNull(page - 1)
+                    val isSelected = if (descriptor == null) {
+                        selectedId == WatchFaceStore.BUILTIN_DIGITAL_ID
+                    } else {
+                        descriptor.id == selectedId
+                    }
+                    FaceCard(
+                        descriptor = descriptor,
+                        isSelected = isSelected,
+                        roundScreen = roundScreen,
+                        // 点一下封面：选中并退出选择器
+                        onClick = {
+                            onSelect(descriptor?.id ?: WatchFaceStore.BUILTIN_DIGITAL_ID)
+                            onDismiss()
+                        },
+                        // 内建表盘不能删，长按仍是「更多」；其它表盘长按 = 删除
+                        onLongPress = {
+                            if (descriptor == null) onMore() else pendingDelete = descriptor
+                        },
+                    )
                 }
-                FaceCard(
-                    descriptor = descriptor,
-                    isSelected = isSelected,
-                    roundScreen = roundScreen,
-                    // 点一下封面：选中并退出选择器
-                    onClick = {
-                        onSelect(descriptor?.id ?: WatchFaceStore.BUILTIN_DIGITAL_ID)
-                        onDismiss()
-                    },
-                    onLongPress = onMore,
-                )
             }
+        }
+
+        pendingDelete?.let { target ->
+            DeleteConfirmDialog(
+                name = target.displayName,
+                onConfirm = {
+                    onDelete(target)
+                    pendingDelete = null
+                },
+                onDismiss = { pendingDelete = null },
+            )
+        }
+
+        }
+
+        // 横向 MD3 进度条：底部居中（4dp 高、圆角、轨道 + 指示条），代替分页圆点
+        // 横向 MD3 进度条：底部居中（4dp 高、圆角、轨道 + 指示条），代替分页圆点
+        val progressColor = MaterialTheme.colorScheme.primary
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(0.56f)
+                .height(4.dp)
+                .offset(y = (-22).dp),
+        ) {
+            val fraction = if (pagerState.pageCount <= 1) {
+                1f
+            } else {
+                (pagerState.currentPage + 1f) / pagerState.pageCount
+            }
+            val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+            drawRoundRect(color = Color(0x40FFFFFF), size = size, cornerRadius = corner)
+            drawRoundRect(
+                color = progressColor,
+                size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height),
+                cornerRadius = corner,
+            )
         }
     }
 }
@@ -441,3 +494,51 @@ internal fun WatchFaceDescriptor.shortSummary(): String =
         .replace("Watchmaker 1.0", "WM 1.0")
         .replace(" 个图层", " 层")
         .ifBlank { "Watchmaker 表盘" }
+
+/** 删除确认：Wear 没有系统对话框，这里做一个全屏遮罩 + 两个按钮。 */
+@Composable
+private fun DeleteConfirmDialog(
+    name: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.large,
+                )
+                .padding(vertical = 14.dp, horizontal = 12.dp),
+        ) {
+            Text(
+                text = "删除表盘",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+            )
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) { Text("删除") }
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    }
+}

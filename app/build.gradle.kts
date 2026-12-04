@@ -27,7 +27,6 @@ android {
         // 「hybrid app 待重装」记录，之后只要该包在息屏时处于前台，MCU 就发
         // ReInstallSysAppActivity 并主动点亮屏幕（日志：MIWEAR_HYBRID_APP_DATA=<包名>）。
         // 这条记录存在 MCU 侧，重启/换默认桌面/去掉 Wear 标记都清不掉，只能换包名规避。
-        // 当前包名 com.exefuer.wearlauncher 与系统自带的 com.dudu.wearlauncher 无关，不冲突。
         applicationId = "com.exefuer.wearlauncher"
         minSdk = 29
         // 关键：targetSdk 降到 29，Wear OS 上才能走「传统存储」——
