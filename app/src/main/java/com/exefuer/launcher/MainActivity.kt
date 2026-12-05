@@ -278,6 +278,7 @@ private enum class LauncherScreen {
 @Composable
 private fun LauncherRoot(homeRequests: MutableState<Int>) {
     // 记住当前页面：进程/界面被系统回收后回来仍是原来那一屏
+    val mainContext = androidx.compose.ui.platform.LocalContext.current
     var screen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LauncherScreen.WATCH_FACE) }
     // 小组件页里点「表盘」：回到表盘并要求它打开选择器
     val facePickerRequests = remember { mutableStateOf(0) }
@@ -302,10 +303,20 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
     LaunchedEffect(homeRequests.value) {
         android.util.Log.i("WanQiHome", "toggle req=${homeRequests.value} overlay=$homeOverlayOpen screen=$screen")
         if (homeRequests.value > 0 && !homeOverlayOpen) {
-            screen = when (screen) {
-                LauncherScreen.APPS -> LauncherScreen.WATCH_FACE
-                LauncherScreen.WIDGETS -> LauncherScreen.WATCH_FACE
-                LauncherScreen.WATCH_FACE -> LauncherScreen.APPS
+            if (screen == LauncherScreen.WATCH_FACE) {
+                // 应用列表样式选了「系统桌面」时：按下表冠直接拉起系统桌面，
+                // 不走「先显示应用列表页、再跳转」那一步（那样会闪一下黑屏）
+                val style = com.exefuer.launcher.data.AppViewPreferences.load(mainContext)
+                if (style == com.exefuer.launcher.data.AppListViewStyle.SYSTEM_DRAWER) {
+                    val intent = com.exefuer.launcher.data.AppViewPreferences
+                        .resolveSystemDrawerIntent(mainContext)
+                    if (intent != null && runCatching { mainContext.startActivity(intent) }.isSuccess) {
+                        return@LaunchedEffect
+                    }
+                }
+                screen = LauncherScreen.APPS
+            } else {
+                screen = LauncherScreen.WATCH_FACE
             }
         }
     }
