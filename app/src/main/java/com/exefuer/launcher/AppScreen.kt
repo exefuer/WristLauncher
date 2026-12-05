@@ -333,8 +333,8 @@ private fun AppListViewScreen(
             state = listState,
             modifier = Modifier.requestFocusOnHierarchyActive(),
             contentPadding = padding,
-            rotaryScrollableBehavior =
-                androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(listState),
+            // 官方行为 + 外层震动 tick（listRotaryWithHaptics）
+            rotaryScrollableBehavior = listRotaryWithHaptics,
         ) {
             item {
                 ListHeader(
