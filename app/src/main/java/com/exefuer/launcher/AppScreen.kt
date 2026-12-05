@@ -205,15 +205,9 @@ private fun AppListViewScreen(
     // 从外部应用返回时重建列表节点，让表冠的焦点重新申请一次
     val resumeTick = com.exefuer.launcher.rememberResumeTick()
 
-    // 表冠：只负责滚动，**不再退出**（退出走左滑手势 / 返回键）
-    val listFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val listRotary = remember(listState) {
-        com.exefuer.launcher.applist.appListRotary(
-            canScrollBackward = { listState.canScrollBackward },
-            scrollBy = { listState.dispatchRawDelta(it) },
-            onClose = null,
-        )
-    }
+    // 表冠交给官方 RotaryScrollableDefaults.behavior(listState)（见下方列表），
+    // 这样 state.isScrollInProgress 会被正确置位，ScreenScaffold 的侧边指示器才会亮。
+
 
     // 列表底色 / 强调色取自当前表盘
     val palette by FacePalette.container
@@ -279,15 +273,14 @@ private fun AppListViewScreen(
             }
         },
     ) { padding ->
+        // 用官方的表冠行为：它会驱动 state.isScrollInProgress，
+        // ScreenScaffold 的侧边指示器才会跟着亮起来（自定义 dispatchRawDelta 不会）。
         TransformingLazyColumn(
             state = listState,
-            modifier = Modifier
-                .requestFocusOnHierarchyActive()
-                .rotaryScrollable(
-                    behavior = listRotary,
-                    focusRequester = listFocus,
-                ),
+            modifier = Modifier.requestFocusOnHierarchyActive(),
             contentPadding = padding,
+            rotaryScrollableBehavior =
+                androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(listState),
         ) {
             item {
                 ListHeader(
