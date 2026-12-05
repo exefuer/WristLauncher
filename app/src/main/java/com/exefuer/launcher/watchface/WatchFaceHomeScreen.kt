@@ -267,7 +267,6 @@ fun WatchFaceHomeScreen(
             var totalX = 0f
             var totalY = 0f
             var horizontal: Boolean? = null
-            var drawerDragging = false
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id }
@@ -278,38 +277,11 @@ fun WatchFaceHomeScreen(
                 val dx = change.position.x - change.previousPosition.x
                 if (horizontal == null && (abs(dx) > axisLock || abs(dy) > axisLock)) {
                     horizontal = abs(dx) > abs(dy)
-                    // 上沿开始往下拉 = 拖控制中心（跟手），不需要等它过阈值再整段动画
-                    drawerDragging = horizontal == false && startY < height * 0.38f && dy > 0f
                 }
                 when {
-                    drawerDragging -> {
-                        totalY += dy
-                        drawerFraction = (totalY / (height * 0.55f)).coerceIn(0f, 1f)
-                        change.consume()
-                    }
-
                     horizontal == true -> totalX += dx
                     horizontal == false -> totalY += dy
                 }
-            }
-            if (drawerDragging) {
-                // 吸附规则抄 Flue 的 resolveOverlaySettleOpen：速度优先（±1.6 屏/秒），
-                // 速度不明时看进度是否过半（0.42）
-                val velocity = velocityTracker.calculateVelocity().y / (height * 0.8f)
-                val progress = drawerFraction
-                val settleOpen = velocity >= 1.6f || (velocity > -1.6f && progress > 0.42f)
-                drawerOpen = settleOpen
-                scope.launch {
-                    androidx.compose.animation.core.animate(
-                        initialValue = progress,
-                        targetValue = if (settleOpen) 1f else 0f,
-                        animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = if (settleOpen) 200 else 170,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                        ),
-                    ) { value, _ -> drawerFraction = value }
-                }
-                return@awaitEachGesture
             }
             when {
                 // 右滑 → 小组件页（手指向右，内容从左进来）

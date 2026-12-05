@@ -45,6 +45,8 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.exefuer.launcher.R
 import com.exefuer.launcher.theme.腕启Theme
 
@@ -76,7 +78,7 @@ class NotificationCenterActivity : ComponentActivity() {
 @Composable
 fun NotificationCenterScreen(onClose: () -> Unit) {
     val context = LocalContext.current
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0, initialCenterItemScrollOffset = 0)
     val focusRequester = remember { FocusRequester() }
 
     val palette by com.exefuer.launcher.theme.FacePalette.container
@@ -89,7 +91,8 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
     // 没有权限先尝试自动授予（root → Shizuku），失败再显示手动入口
     LaunchedEffect(Unit) {
         if (!hasAccess) {
-            val granted = NotificationAccess.grantAutomatically(context)
+            // 授予权限会跑 su / Shizuku，必须放到 IO 线程，否则界面会卡住（看起来像黑屏）
+            val granted = withContext(Dispatchers.IO) { NotificationAccess.grantAutomatically(context) }
             hasAccess = granted || NotificationAccess.hasListenerAccess(context)
             grantFailed = !hasAccess
         }
@@ -125,7 +128,8 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                     .focusRequester(focusRequester)
                     .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
                 contentPadding = padding,
-                scalingParams = androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults.scalingParams(),
+                // 顶部不留白：自动居中锚到第 0 项、偏移 0（默认会把首项居中出现大片空白）
+                autoCentering = androidx.wear.compose.foundation.lazy.AutoCenteringParams(itemIndex = 0, itemOffset = 0),
             ) {
                 item {
                     ListHeader { Text("通知") }
