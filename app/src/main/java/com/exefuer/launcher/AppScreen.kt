@@ -205,14 +205,13 @@ private fun AppListViewScreen(
     // 从外部应用返回时重建列表节点，让表冠的焦点重新申请一次
     val resumeTick = com.exefuer.launcher.rememberResumeTick()
 
-    // 表冠：正常滚动；**在顶部逆时针（负向 delta）** 时回表盘
+    // 表冠：只负责滚动，**不再退出**（退出走左滑手势 / 返回键）
     val listFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    // 表冠：滚列表；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
-    val listRotary = remember(listState, onClose) {
+    val listRotary = remember(listState) {
         com.exefuer.launcher.applist.appListRotary(
             canScrollBackward = { listState.canScrollBackward },
             scrollBy = { listState.dispatchRawDelta(it) },
-            onClose = onClose,
+            onClose = null,
         )
     }
 
