@@ -69,6 +69,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 控制中心：独立 Activity，从下往上平移进入 -->
+        <activity
+            android:name=".controlcenter.ControlCenterActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault" />
+
         <!-- 应用设置：独立应用入口，图标用 drawable/ic_settings -->
         <activity
             android:name=".settings.SettingsActivity"

@@ -62,6 +62,8 @@ fun WatchFaceHomeScreen(
     onOpenApps: () -> Unit,
     /** 表盘右滑：打开小组件页。 */
     onOpenWidgets: () -> Unit = {},
+    /** 打开控制中心（独立 Activity）。 */
+    onOpenControlCenter: () -> Unit = {},
     /** 外部请求打开表盘选择器（小组件页的「表盘」入口），计数器语义。 */
     openFacePickerRequest: Int = 0,
     /** 表盘是否处于前台；小组件页盖住它时传 false，暂停手势/表冠，避免抢事件。 */
@@ -155,19 +157,8 @@ fun WatchFaceHomeScreen(
 
     val selected = installed.firstOrNull { it.id == selectedId }
     val useWatchmaker = selected != null && failedFaceId != selected.id
-    val onOpenDrawer: () -> Unit = {
-        drawerOpen = true
-        scope.launch {
-            androidx.compose.animation.core.animate(
-                initialValue = drawerFraction,
-                targetValue = 1f,
-                animationSpec = androidx.compose.animation.core.tween(
-                    durationMillis = 220,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                ),
-            ) { value, _ -> drawerFraction = value }
-        }
-    }
+    // 控制中心已改成独立 Activity：这里只负责发起跳转
+    val onOpenDrawer: () -> Unit = { onOpenControlCenter() }
 
     // 只有带 gyro 图层的「重力表盘」才打开视差、才注册陀螺仪/加速度计
     val gravityFace by produceState(false, selected?.id) {
@@ -457,51 +448,6 @@ fun WatchFaceHomeScreen(
 
     // 控制中心：由 drawerFraction 直接驱动（跟手 + 吸附），不再是"bool + 整段动画"。
     // 参考 Flue 的 GestureHost/ControlCenterLayer：拉下多少就露多少，松手才吸附。
-    if (drawerFraction > 0.001f) {
-        // 收起：状态置为关闭，并把进度动画回 0（点关闭 / 表冠顺时针都用它）
-        val closeDrawer: () -> Unit = {
-            drawerOpen = false
-            scope.launch {
-                androidx.compose.animation.core.animate(
-                    initialValue = drawerFraction,
-                    targetValue = 0f,
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 170,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                    ),
-                ) { value, _ -> drawerFraction = value }
-            }
-        }
-        val closeCallback by rememberUpdatedState(closeDrawer)
-        val drawerFocus = remember { FocusRequester() }
-        // 控制中心里：表冠顺时针（正向 delta）收起，回到表盘
-        val drawerCloseRotary = remember {
-            object : RotaryScrollableBehavior {
-                override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
-                    timestampMillis: Long,
-                    delta: Float,
-                    inputDeviceId: Int,
-                    orientation: Orientation,
-                ) {
-                    if (delta > 0f) closeCallback()
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = -size.height * (1f - drawerFraction)
-                }
-                .requestFocusOnHierarchyActive()
-                .rotaryScrollable(behavior = drawerCloseRotary, focusRequester = drawerFocus),
-        ) {
-            com.exefuer.launcher.controlcenter.ControlCenterDrawer(
-                onClose = closeDrawer,
-            )
-        }
-    }
-
     // 自带文件选择器：导入 .watch
     if (importPickerVisible) {
         com.exefuer.launcher.files.WatchFilePickerScreen(

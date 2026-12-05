@@ -340,6 +340,16 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
             WatchFaceHomeScreen(
                 onOpenApps = { screen = LauncherScreen.APPS },
                 onOpenWidgets = { if (!homeOverlayOpen) screen = LauncherScreen.WIDGETS },
+                onOpenControlCenter = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                context,
+                                com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
+                            ),
+                        )
+                    }
+                },
                 openFacePickerRequest = facePickerRequests.value,
                 active = screen == LauncherScreen.WATCH_FACE,
                 homeRequests = homeRequests.value,
