@@ -94,11 +94,12 @@ fun IconGridAppList(
     val closeCallback = androidx.compose.runtime.rememberUpdatedState(onClose)
 
     // 表冠：滚网格；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
-    val rotaryBehavior = remember(scroll, closeCallback) {
+    // 表冠只负责滚动；退出走返回手势/返回键
+    val rotaryBehavior = remember(scroll) {
         com.exefuer.launcher.applist.appListRotary(
             canScrollBackward = { scroll.value > 0 },
             scrollBy = { scroll.scrollBy(it) },
-            onClose = closeCallback.value,
+            onClose = null,
         )
     }
 
