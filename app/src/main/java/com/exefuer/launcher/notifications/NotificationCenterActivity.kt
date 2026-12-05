@@ -128,15 +128,18 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 scalingParams = androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults.scalingParams(),
             ) {
                 item {
-                    Row(
+                    ListHeader { Text("通知") }
+                }
+
+                item {
+                    // 清除全部：标题下方单独一行居中，取表盘主色
+                    Box(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        contentAlignment = Alignment.Center,
                     ) {
-                        ListHeader(modifier = Modifier.weight(1f)) { Text("通知") }
                         Button(
                             onClick = { clearAllNotifications() },
                             colors = ButtonDefaults.buttonColors(
-                                // 表盘取色：底色用表盘主色，文字用强调色
                                 containerColor = palette,
                                 contentColor = accent,
                             ),
