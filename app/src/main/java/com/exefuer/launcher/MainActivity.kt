@@ -340,6 +340,16 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
             WatchFaceHomeScreen(
                 onOpenApps = { screen = LauncherScreen.APPS },
                 onOpenWidgets = { if (!homeOverlayOpen) screen = LauncherScreen.WIDGETS },
+                onOpenNotifications = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                context,
+                                com.exefuer.launcher.notifications.NotificationCenterActivity::class.java,
+                            ),
+                        )
+                    }
+                },
                 onOpenControlCenter = {
                     runCatching {
                         context.startActivity(

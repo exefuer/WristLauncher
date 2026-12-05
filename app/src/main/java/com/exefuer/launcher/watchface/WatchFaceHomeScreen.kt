@@ -64,6 +64,8 @@ fun WatchFaceHomeScreen(
     onOpenWidgets: () -> Unit = {},
     /** 打开控制中心（独立 Activity）。 */
     onOpenControlCenter: () -> Unit = {},
+    /** 打开通知中心（独立 Activity）：表冠逆时针 / 表盘下拉。 */
+    onOpenNotifications: () -> Unit = {},
     /** 外部请求打开表盘选择器（小组件页的「表盘」入口），计数器语义。 */
     openFacePickerRequest: Int = 0,
     /** 表盘是否处于前台；小组件页盖住它时传 false，暂停手势/表冠，避免抢事件。 */
@@ -215,6 +217,7 @@ fun WatchFaceHomeScreen(
     val openAppsCallback by rememberUpdatedState(onOpenApps)
     val openWidgetsCallback by rememberUpdatedState(onOpenWidgets)
     val openDrawerCallback by rememberUpdatedState(onOpenDrawer)
+    val openNotificationsCallback by rememberUpdatedState(onOpenNotifications)
     val drawerRotary = remember(rotaryThreshold) {
         object : RotaryScrollableBehavior {
             private var accumulated = 0f
@@ -230,7 +233,7 @@ fun WatchFaceHomeScreen(
                     // 顺时针（正向 delta）→ 控制中心；逆时针（负向）→ 应用列表
                     val clockwise = accumulated > 0f
                     accumulated = 0f
-                    if (clockwise) openDrawerCallback() else openAppsCallback()
+                    if (clockwise) openDrawerCallback() else openNotificationsCallback()
                 }
             }
         }
@@ -312,10 +315,10 @@ fun WatchFaceHomeScreen(
                 // 右滑 → 小组件页（手指向右，内容从左进来）
                 horizontal == true && totalX > horizontalThreshold -> openWidgetsCallback()
                 horizontal != false -> return@awaitEachGesture
-                // 从底部往上滑 → 控制中心（应用列表只保留表冠进入）
+                // 从底部往上滑 → 控制中心
                 totalY < -threshold && startY > height * 0.55f -> openDrawerCallback()
-                // 从上半屏往下滑 → 也是控制中心（保留原来的下拉习惯）
-                totalY > threshold && startY < height * 0.38f -> openDrawerCallback()
+                // 从上半屏往下滑 → 通知中心
+                totalY > threshold && startY < height * 0.38f -> openNotificationsCallback()
             }
         }
     }

@@ -1,0 +1,243 @@
+package com.exefuer.launcher.notifications
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
+import androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import com.exefuer.launcher.R
+import com.exefuer.launcher.theme.腕启Theme
+
+/**
+ * 通知中心：独立 Activity，表冠逆时针或表盘下拉进入。
+ */
+class NotificationCenterActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.control_center_in, 0)
+        NotificationAccess.init(this)
+
+        setContent {
+            腕启Theme {
+                NotificationCenterScreen(onClose = { finish() })
+            }
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, R.anim.control_center_out)
+    }
+}
+
+@Composable
+fun NotificationCenterScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    val focusRequester = remember { FocusRequester() }
+
+    var hasAccess by remember { mutableStateOf(NotificationAccess.hasListenerAccess(context)) }
+    var grantFailed by remember { mutableStateOf(false) }
+
+    // 没有权限先尝试自动授予（root → Shizuku），失败再显示手动入口
+    LaunchedEffect(Unit) {
+        if (!hasAccess) {
+            val granted = NotificationAccess.grantAutomatically(context)
+            hasAccess = granted || NotificationAccess.hasListenerAccess(context)
+            grantFailed = !hasAccess
+        }
+    }
+
+    val rotaryBehavior = remember(listState, onClose) {
+        object : RotaryScrollableBehavior {
+            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: androidx.compose.foundation.gestures.Orientation,
+            ) {
+                // 顺时针（正向）退回表盘；其余交给列表滚动
+                if (delta > 0f && !listState.canScrollBackward) {
+                    onClose()
+                    return
+                }
+                listState.dispatchRawDelta(delta)
+            }
+        }
+    }
+
+    AppScaffold(timeText = {}) {
+        ScreenScaffold(
+            scrollState = listState,
+            edgeButton = {
+                Button(
+                    onClick = onClose,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) { Text("返回") }
+            },
+        ) { padding ->
+            TransformingLazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .requestFocusOnHierarchyActive()
+                    .focusRequester(focusRequester)
+                    .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
+                contentPadding = padding,
+                rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState),
+            ) {
+                item {
+                    ListHeader(
+                        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec),
+                    ) {
+                        Text("通知")
+                    }
+                }
+
+                if (grantFailed) {
+                    item {
+                        NotificationCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, spec),
+                            title = "需要通知访问权限",
+                            body = "点这里授予：没有 root/Shizuku 时会打开系统设置",
+                            appLabel = null,
+                            onClick = {
+                                if (!NotificationAccess.grantAutomatically(context)) {
+                                    NotificationAccess.openListenerSettings(context)
+                                }
+                            },
+                        )
+                    }
+                }
+
+                val items = NotificationStore.entries
+                if (items.isEmpty()) {
+                    item {
+                        NotificationCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, spec),
+                            title = "暂无通知",
+                            body = if (hasAccess) "有新通知时会出现在这里" else "还没有授予通知访问权限",
+                            appLabel = null,
+                            onClick = {},
+                        )
+                    }
+                } else {
+                    items.forEach { entry ->
+                        item(key = entry.key) {
+                            NotificationCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .transformedHeight(this, spec),
+                                title = entry.title.ifBlank { entry.text },
+                                body = if (entry.title.isBlank()) "" else entry.text,
+                                appLabel = entry.appLabel,
+                                onClick = {
+                                    runCatching { entry.pendingIntent?.send() }
+                                    onClose()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    body: String,
+    appLabel: String?,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (appLabel != null) {
+            Text(
+                text = appLabel,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (body.isNotBlank()) {
+            Text(
+                text = body,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

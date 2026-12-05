@@ -69,6 +69,23 @@
             </intent-filter>
         </activity>
 
+        <!-- 通知中心：表冠逆时针 / 表盘下拉进入 -->
+        <activity
+            android:name=".notifications.NotificationCenterActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault" />
+
+        <!-- 通知监听服务：权限由 root / Shizuku 自动授予（cmd notification allow_listener） -->
+        <service
+            android:name=".notifications.WanQiNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- 控制中心：独立 Activity，从下往上平移进入 -->
         <activity
             android:name=".controlcenter.ControlCenterActivity"

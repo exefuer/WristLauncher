@@ -33,6 +33,15 @@ class LauncherApplication : Application() {
         appScope.launch { runCatching { AppDirectory.load(this@LauncherApplication) } }
         // 控制中心的勿扰/静音/电量也在启动时读一次：首次下拉不会先显示 "--" 再跳数字
         runCatching { ControlCenterState.refresh(this) }
+        // 通知中心：注入 context（取应用名）并尝试自动授予通知访问权限
+        runCatching { com.exefuer.launcher.notifications.NotificationAccess.init(this) }
+        appScope.launch {
+            runCatching {
+                if (!com.exefuer.launcher.notifications.NotificationAccess.hasListenerAccess(this@LauncherApplication)) {
+                    com.exefuer.launcher.notifications.NotificationAccess.grantAutomatically(this@LauncherApplication)
+                }
+            }
+        }
     }
 
     private fun registerPackageWatcher() {
