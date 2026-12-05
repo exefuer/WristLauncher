@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ private val IconActiveColor = Color(0xFF201F1D)
 private val RingColor = Color(0x99EFE3C8)
 
 /** 胶囊按钮的基准宽度 / 按下时的宽度。 */
+private val TileSize = 54.dp
 private val TileWidth = 62.dp
 private val TilePressedWidth = 72.dp
 private val TileHeight = 46.dp
@@ -93,8 +95,11 @@ fun ControlCenterDrawer(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 ControlTile(
                     iconRes = R.drawable.ic_data,
                     description = "移动网络",
@@ -133,7 +138,7 @@ fun ControlCenterDrawer(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 DndTile()
                 SilentTile()
                 ControlTile(
@@ -161,6 +166,11 @@ fun ControlCenterDrawer(
                             )
                         }
                     },
+                )
+                ControlTile(
+                    iconRes = R.drawable.ic_widget_face,
+                    description = "回到表盘",
+                    onClick = { onClose() },
                 )
             }
         }
@@ -211,10 +221,7 @@ private fun ControlTile(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val width by animateDpAsState(
-        targetValue = if (pressed) TilePressedWidth else TileWidth,
-        label = "tileWidth",
-    )
+
 
     val contentColor = if (active) IconActiveColor else IconColor
     // 胶囊底色取当前表盘主色，开启态用同色相的强调色
@@ -222,13 +229,12 @@ private fun ControlTile(
     val accent by com.exefuer.launcher.theme.FacePalette.accent
     Box(
         modifier = Modifier
-            .width(width)
-            .height(TileHeight)
-            .clip(RoundedCornerShape(percent = 50))
+            .size(TileSize)
+            .clip(CircleShape)
             .background(if (active) accent else container)
             .then(
                 if (pressed) {
-                    Modifier.border(1.5.dp, RingColor, RoundedCornerShape(percent = 50))
+                    Modifier.border(1.5.dp, RingColor, CircleShape)
                 } else {
                     Modifier
                 },
@@ -245,25 +251,23 @@ private fun ControlTile(
             painter = painterResource(id = iconRes),
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
 
-/** 电量胶囊：电池图标 + 百分比数字，不可点击。 */
+/** 电量圆钮：电池图标 + 百分比数字，不可点击。 */
 @Composable
 private fun BatteryTile(percent: Int) {
     val label = if (percent in 0..100) "$percent%" else "--"
     val container by com.exefuer.launcher.theme.FacePalette.container
-    Row(
+    Column(
         modifier = Modifier
-            .width(78.dp)
-            .height(TileHeight)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(container)
-            .semantics { contentDescription = "电量 $label" },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .size(TileSize)
+            .clip(CircleShape)
+            .background(container),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_battery),
