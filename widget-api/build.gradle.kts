@@ -1,7 +1,7 @@
 // 第三方小组件协议库：只依赖 Android 框架（AndroidX 也不依赖），
 // 其他应用把它作为 implementation 依赖即可实现并发布小组件。
 //
-// Maven 坐标：com.exefuer.wearlauncher:widget-api:1
+// Maven 坐标：com.exefuer.wearlauncher:widget-api:2
 // 本地验证：./gradlew :widget-api:publishToMavenLocal
 //   → ~/.m2/repository/com/exefuer/wearlauncher/widget-api/1/
 plugins {
@@ -11,7 +11,7 @@ plugins {
 
 // Maven 坐标（groupId:artifactId:version）
 group = "com.exefuer.wearlauncher"
-version = "1"
+version = "2"
 
 android {
     namespace = "com.exefuer.wearlauncher.widgetapi"
@@ -51,7 +51,7 @@ afterEvaluate {
                 from(components["release"])
                 groupId = "com.exefuer.wearlauncher"
                 artifactId = "widget-api"
-                version = "1"
+                version = "2"
                 pom {
                     name.set("腕启小组件协议库")
                     description.set("第三方应用接入腕启小组件页的协议：AIDL 接口、数据模型、Kotlin DSL 与提供方基类")

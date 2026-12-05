@@ -31,12 +31,12 @@
 
 ### 1.1 加依赖
 
-**Maven 坐标**：`com.exefuer.wearlauncher:widget-api:1`
+**Maven 坐标**：`com.exefuer.wearlauncher:widget-api:2`
 
 ```kotlin
 // 你的 app/build.gradle.kts
 dependencies {
-    implementation("com.exefuer.wearlauncher:widget-api:1")
+    implementation("com.exefuer.wearlauncher:widget-api:2")
 }
 ```
 
@@ -132,7 +132,7 @@ class WaterWidgetService : WatchWidgetProvider() {
 | `ACTION_WIDGET_PROVIDER` | `com.exefuer.wearlauncher.widget.WIDGET_PROVIDER` | 必须写进 intent-filter |
 | `META_API_VERSION` | `com.exefuer.wearlauncher.widget.API_VERSION` | 可选，发现阶段粗筛 |
 | `META_DISPLAY_NAME` | `com.exefuer.wearlauncher.widget.DISPLAY_NAME` | 可选，管理面板显示名 |
-| `API_VERSION` | `1` | 当前协议版本 |
+| `API_VERSION` | `1` | 当前协议版本（`media`/`grid` 属于"只增不改"的新块类型，协议号不变） |
 | 刷新间隔 | `15s – 600s` | 宿主会 clamp `refreshSeconds` |
 
 ---
