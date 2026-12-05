@@ -102,8 +102,13 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
         }
     }
 
-    val rotaryBehavior = remember(listState, onClose) {
+    // 表冠：滚动带震动反馈（每滚过约 40px 触发一次），到底部再顺时针退出
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val tickStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+    val rotaryBehavior = remember(listState, onClose, haptics, tickStepPx) {
         object : RotaryScrollableBehavior {
+            private var accumulated = 0f
+
             override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
                 timestampMillis: Long,
                 delta: Float,
@@ -112,10 +117,20 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
             ) {
                 // 只有滚到**底部**再顺时针才退出；否则交给列表滚动
                 if (delta > 0f && !listState.canScrollForward) {
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                    )
                     onClose()
                     return
                 }
                 listState.dispatchRawDelta(delta)
+                accumulated += kotlin.math.abs(delta)
+                if (accumulated >= tickStepPx) {
+                    accumulated = 0f
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                }
             }
         }
     }
