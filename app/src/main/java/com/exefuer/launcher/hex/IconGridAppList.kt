@@ -93,23 +93,8 @@ fun IconGridAppList(
     val minScale = fisheyeMinScale(FISHEYE_STRENGTH)
     val closeCallback = androidx.compose.runtime.rememberUpdatedState(onClose)
 
-    // 表冠：滚网格；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
-    // 表冠：滚动 + 每约 40dp 一次震动反馈；退出走返回手势/返回键
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val tickStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
-    val rotaryBehavior = remember(scroll, haptics, tickStepPx) {
-        com.exefuer.launcher.applist.appListRotary(
-            canScrollBackward = { scroll.value > 0 },
-            scrollBy = { scroll.scrollBy(it) },
-            onClose = null,
-            tickStepPx = tickStepPx,
-            onTick = {
-                haptics.performHapticFeedback(
-                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                )
-            },
-        )
-    }
+    // 表冠：和线性列表一样用官方行为（滚动 + 每格震动都由它负责）
+    val rotaryBehavior = androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(scroll)
 
     BoxWithConstraints(
         modifier = modifier
