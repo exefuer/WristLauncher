@@ -215,7 +215,7 @@ private fun AppListViewScreen(
                 inputDeviceId: Int,
                 orientation: androidx.compose.foundation.gestures.Orientation,
             ) {
-                if (delta < 0f && !listState.canScrollBackward) {
+                if (delta > 0f && !listState.canScrollBackward) {
                     onClose?.invoke()
                     return
                 }

@@ -102,7 +102,7 @@ fun IconGridAppList(
                 inputDeviceId: Int,
                 orientation: androidx.compose.foundation.gestures.Orientation,
             ) {
-                if (delta < 0f && scroll.value <= 0) {
+                if (delta > 0f && scroll.value <= 0) {
                     closeCallback.value?.invoke()
                     return
                 }

@@ -236,10 +236,10 @@ fun WatchFaceHomeScreen(
             ) {
                 accumulated += delta
                 if (abs(accumulated) >= rotaryThreshold) {
-                    // 顺时针（正向 delta）→ 应用列表；逆时针（负向）→ 控制中心
+                    // 顺时针（正向 delta）→ 控制中心；逆时针（负向）→ 应用列表
                     val clockwise = accumulated > 0f
                     accumulated = 0f
-                    if (clockwise) openAppsCallback() else openDrawerCallback()
+                    if (clockwise) openDrawerCallback() else openAppsCallback()
                 }
             }
         }
@@ -321,9 +321,9 @@ fun WatchFaceHomeScreen(
                 // 右滑 → 小组件页（手指向右，内容从左进来）
                 horizontal == true && totalX > horizontalThreshold -> openWidgetsCallback()
                 horizontal != false -> return@awaitEachGesture
-                // 从下半屏往上滑
-                totalY < -threshold && startY > height * 0.55f -> openAppsCallback()
-                // 从上半屏往下滑
+                // 从底部往上滑 → 控制中心（应用列表只保留表冠进入）
+                totalY < -threshold && startY > height * 0.55f -> openDrawerCallback()
+                // 从上半屏往下滑 → 也是控制中心（保留原来的下拉习惯）
                 totalY > threshold && startY < height * 0.38f -> openDrawerCallback()
             }
         }
