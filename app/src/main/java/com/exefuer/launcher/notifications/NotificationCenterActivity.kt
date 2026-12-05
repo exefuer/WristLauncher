@@ -28,12 +28,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
@@ -44,7 +45,9 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.transformedHeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.exefuer.launcher.R
@@ -78,7 +81,8 @@ class NotificationCenterActivity : ComponentActivity() {
 @Composable
 fun NotificationCenterScreen(onClose: () -> Unit) {
     val context = LocalContext.current
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0, initialCenterItemScrollOffset = 0)
+    val listState = rememberTransformingLazyColumnState()
+    val spec = androidx.wear.compose.material3.lazy.rememberTransformationSpec()
     val focusRequester = remember { FocusRequester() }
 
     val palette by com.exefuer.launcher.theme.FacePalette.container
@@ -116,23 +120,32 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
         }
     }
 
-    AppScaffold(timeText = {}) {
+    AppScaffold(timeText = { androidx.wear.compose.material3.TimeText() }) {
         ScreenScaffold(
             scrollState = listState,
 
         ) { padding ->
-            ScalingLazyColumn(
+            TransformingLazyColumn(
                 state = listState,
                 modifier = Modifier
                     .requestFocusOnHierarchyActive()
                     .focusRequester(focusRequester)
                     .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
-                contentPadding = padding,
-                // 顶部不留白：自动居中锚到第 0 项、偏移 0（默认会把首项居中出现大片空白）
-                autoCentering = androidx.wear.compose.foundation.lazy.AutoCenteringParams(itemIndex = 0, itemOffset = 0),
+                // 顶部只留一点：官方 TimeText 已经占了状态栏高度
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 0.dp,
+                    end = 0.dp,
+                    top = 18.dp,
+                    bottom = padding.calculateBottomPadding(),
+                ),
             ) {
                 item {
-                    ListHeader { Text("通知") }
+                    ListHeader(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec),
+                    ) { Text("通知") }
                 }
 
                 item {
@@ -154,7 +167,9 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 if (grantFailed) {
                     item {
                         NotificationCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, spec),
                             title = "需要通知访问权限",
                             body = "点这里授予：没有 root/Shizuku 时会打开系统设置",
                             appLabel = null,
@@ -171,7 +186,9 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 if (items.isEmpty()) {
                     item {
                         NotificationCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, spec),
                             title = "暂无通知",
                             body = if (hasAccess) "有新通知时会出现在这里" else "还没有授予通知访问权限",
                             appLabel = null,
