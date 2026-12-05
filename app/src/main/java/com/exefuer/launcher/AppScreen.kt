@@ -207,21 +207,13 @@ private fun AppListViewScreen(
 
     // 表冠：正常滚动；**在顶部逆时针（负向 delta）** 时回表盘
     val listFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val listRotary = remember(listState) {
-        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
-            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
-                timestampMillis: Long,
-                delta: Float,
-                inputDeviceId: Int,
-                orientation: androidx.compose.foundation.gestures.Orientation,
-            ) {
-                if (delta > 0f && !listState.canScrollBackward) {
-                    onClose?.invoke()
-                    return
-                }
-                listState.dispatchRawDelta(delta)
-            }
-        }
+    // 表冠：滚列表；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
+    val listRotary = remember(listState, onClose) {
+        com.exefuer.launcher.applist.appListRotary(
+            canScrollBackward = { listState.canScrollBackward },
+            scrollBy = { listState.dispatchRawDelta(it) },
+            onClose = onClose,
+        )
     }
 
     // 列表底色 / 强调色取自当前表盘

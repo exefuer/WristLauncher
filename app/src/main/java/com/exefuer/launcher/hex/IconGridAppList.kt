@@ -93,22 +93,13 @@ fun IconGridAppList(
     val minScale = fisheyeMinScale(FISHEYE_STRENGTH)
     val closeCallback = androidx.compose.runtime.rememberUpdatedState(onClose)
 
-    // 表冠：正常滚动；**在顶部逆时针（负向）** 时回表盘
-    val rotaryBehavior = remember(scroll) {
-        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
-            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
-                timestampMillis: Long,
-                delta: Float,
-                inputDeviceId: Int,
-                orientation: androidx.compose.foundation.gestures.Orientation,
-            ) {
-                if (delta > 0f && scroll.value <= 0) {
-                    closeCallback.value?.invoke()
-                    return
-                }
-                scroll.scrollBy(delta)
-            }
-        }
+    // 表冠：滚网格；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
+    val rotaryBehavior = remember(scroll, closeCallback) {
+        com.exefuer.launcher.applist.appListRotary(
+            canScrollBackward = { scroll.value > 0 },
+            scrollBy = { scroll.scrollBy(it) },
+            onClose = closeCallback.value,
+        )
     }
 
     BoxWithConstraints(
