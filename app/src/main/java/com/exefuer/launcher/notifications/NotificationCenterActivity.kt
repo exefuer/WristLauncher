@@ -31,8 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
@@ -43,10 +43,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import com.exefuer.launcher.R
 import com.exefuer.launcher.theme.腕启Theme
 
@@ -78,8 +75,7 @@ class NotificationCenterActivity : ComponentActivity() {
 @Composable
 fun NotificationCenterScreen(onClose: () -> Unit) {
     val context = LocalContext.current
-    val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val focusRequester = remember { FocusRequester() }
 
     var hasAccess by remember { mutableStateOf(NotificationAccess.hasListenerAccess(context)) }
@@ -125,30 +121,23 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 ) { Text("返回") }
             },
         ) { padding ->
-            TransformingLazyColumn(
+            ScalingLazyColumn(
                 state = listState,
                 modifier = Modifier
                     .requestFocusOnHierarchyActive()
                     .focusRequester(focusRequester)
                     .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
                 contentPadding = padding,
-
+                scalingParams = androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults.scalingParams(),
             ) {
                 item {
-                    ListHeader(
-                        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
-                        transformation = SurfaceTransformation(spec),
-                    ) {
-                        Text("通知")
-                    }
+                    ListHeader { Text("通知") }
                 }
 
                 if (grantFailed) {
                     item {
                         NotificationCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, spec),
+                            modifier = Modifier.fillMaxWidth(),
                             title = "需要通知访问权限",
                             body = "点这里授予：没有 root/Shizuku 时会打开系统设置",
                             appLabel = null,
@@ -165,9 +154,7 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 if (items.isEmpty()) {
                     item {
                         NotificationCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, spec),
+                            modifier = Modifier.fillMaxWidth(),
                             title = "暂无通知",
                             body = if (hasAccess) "有新通知时会出现在这里" else "还没有授予通知访问权限",
                             appLabel = null,
@@ -179,8 +166,7 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                         item(key = entry.key) {
                             NotificationCard(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .transformedHeight(this, spec),
+                                    .fillMaxWidth(),
                                 title = entry.title.ifBlank { entry.text },
                                 body = if (entry.title.isBlank()) "" else entry.text,
                                 appLabel = entry.appLabel,
