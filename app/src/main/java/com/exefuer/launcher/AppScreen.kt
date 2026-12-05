@@ -281,6 +281,35 @@ private fun AppListViewScreen(
         }
     }
 
+    // 表冠：官方行为负责滚动与侧边指示器，外面再包一层每约 40dp 的震动反馈
+    val listHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val listTickStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+    val officialListRotary =
+        androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(listState)
+    val listRotaryWithHaptics = remember(officialListRotary, listHaptics, listTickStepPx) {
+        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
+            private var accumulated = 0f
+
+            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: androidx.compose.foundation.gestures.Orientation,
+            ) {
+                with(officialListRotary) {
+                    performScroll(timestampMillis, delta, inputDeviceId, orientation)
+                }
+                accumulated += kotlin.math.abs(delta)
+                if (accumulated >= listTickStepPx) {
+                    accumulated = 0f
+                    listHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                }
+            }
+        }
+    }
+
     androidx.compose.runtime.key(resumeTick) {
     ScreenScaffold(
         modifier = closeGestureModifier,

@@ -94,12 +94,20 @@ fun IconGridAppList(
     val closeCallback = androidx.compose.runtime.rememberUpdatedState(onClose)
 
     // 表冠：滚网格；到顶再顺时针 = 回表盘（共用 appListRotary，带 300ms 防重触发）
-    // 表冠只负责滚动；退出走返回手势/返回键
-    val rotaryBehavior = remember(scroll) {
+    // 表冠：滚动 + 每约 40dp 一次震动反馈；退出走返回手势/返回键
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val tickStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+    val rotaryBehavior = remember(scroll, haptics, tickStepPx) {
         com.exefuer.launcher.applist.appListRotary(
             canScrollBackward = { scroll.value > 0 },
             scrollBy = { scroll.scrollBy(it) },
             onClose = null,
+            tickStepPx = tickStepPx,
+            onTick = {
+                haptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                )
+            },
         )
     }
 
