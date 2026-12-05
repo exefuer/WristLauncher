@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -250,6 +251,105 @@ private fun ExternalWidgetRenderer(
                             baseColor = baseColor,
                             onClick = { onAction(item.id) },
                         )
+                    }
+                }
+
+                is WidgetBlock.Media -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        // 封面：先用强调色方块 + 播放/暂停符号（artwork 解析后续再接）
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accent.copy(alpha = 0.26f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (block.playing) "❚❚" else "▶",
+                                color = baseColor,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = block.title,
+                                color = primary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            block.subtitle?.let {
+                                Text(
+                                    text = it,
+                                    color = muted,
+                                    fontSize = 8.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    block.progress?.let { value ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(track),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(value)
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(accent),
+                            )
+                        }
+                    }
+
+                    if (block.actions.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            block.actions.forEach { item ->
+                                ExternalChip(
+                                    text = item.label,
+                                    selected = false,
+                                    accent = accent,
+                                    baseColor = baseColor,
+                                    onClick = { onAction(item.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is WidgetBlock.Grid -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    block.items.chunked(2).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            rowItems.forEach { item ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(baseColor.copy(alpha = 0.10f))
+                                        .clickable { onAction(item.id) }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = item.label,
+                                        color = secondary,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
 

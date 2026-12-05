@@ -70,6 +70,25 @@ sealed interface WidgetBlock {
     /** 若干行可点条目（例如「打开设置 ›」）。 */
     data class Rows(val items: List<WidgetAction>) : WidgetBlock
 
+    /**
+     * 音乐播放器模板：封面方块 + 标题/副标题 + 进度条 + 操作按钮。
+     *
+     * @property artwork 封面描述符（格式见 [WidgetArtwork]）
+     * @property playing 是否正在播放（决定封面里的图标）
+     * @property progress 0f..1f；null 表示不显示进度
+     */
+    data class Media(
+        val title: String,
+        val subtitle: String? = null,
+        val artwork: String? = null,
+        val playing: Boolean = false,
+        val progress: Float? = null,
+        val actions: List<WidgetAction> = emptyList(),
+    ) : WidgetBlock
+
+    /** 四宫格模板：2×2 快捷操作，每格显示 label。 */
+    data class Grid(val items: List<WidgetAction>) : WidgetBlock
+
     /** 细分隔线。 */
     data object Divider : WidgetBlock
 }

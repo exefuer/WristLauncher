@@ -26,12 +26,17 @@ class SampleWidgetService : WatchWidgetProvider() {
         widget(id = "device", title = "设备", icon = "emoji:⌚", refreshSeconds = 60)
         // 演示浅色背景 + 深色文字
         widget(id = "paper", title = "浅色", icon = "emoji:🎨", refreshSeconds = 60)
+        // 模板演示：音乐播放器 / 四宫格
+        widget(id = "music", title = "音乐", icon = "emoji:🎧", refreshSeconds = 30)
+        widget(id = "grid", title = "快捷", icon = "emoji:▦", refreshSeconds = 60)
     }
 
     override fun onContent(widgetId: String): WidgetContent = when (widgetId) {
         WIDGET_WATER -> waterContent()
         WIDGET_DEVICE -> deviceContent()
         WIDGET_PAPER -> paperContent()
+        WIDGET_MUSIC -> musicContent()
+        WIDGET_GRID -> gridContent()
         else -> widgetContent { fail("未知组件：$widgetId") }
     }
 
@@ -75,10 +80,35 @@ class SampleWidgetService : WatchWidgetProvider() {
         chips("refresh" to "刷新")
     }
 
+    /** 音乐播放器模板：封面 + 标题/副标题 + 进度 + 三个操作按钮。 */
+    private fun musicContent(): WidgetContent = widgetContent {
+        media(
+            title = "晴天",
+            subtitle = "周杰伦 · 3:29",
+            artwork = null,
+            playing = true,
+            progress = 0.42f,
+            *arrayOf("prev" to "⏮", "toggle" to "⏸", "next" to "⏭"),
+        )
+    }
+
+    /** 四宫格模板：2×2 快捷入口。 */
+    private fun gridContent(): WidgetContent = widgetContent {
+        stat("快捷", "四宫格")
+        grid(
+            "home" to "回家",
+            "work" to "公司",
+            "alarm" to "闹钟",
+            "timer" to "计时",
+        )
+    }
+
     private companion object {
         const val WIDGET_WATER = "water"
         const val WIDGET_DEVICE = "device"
         const val WIDGET_PAPER = "paper"
+        const val WIDGET_MUSIC = "music"
+        const val WIDGET_GRID = "grid"
         const val GOAL_ML = 2000
     }
 }

@@ -142,6 +142,36 @@ class WidgetContentBuilder internal constructor() {
         blocks += WidgetBlock.Divider
     }
 
+    /**
+     * 音乐播放器模板。
+     *
+     * @param actions 播放器按钮（如上一首/播放/下一首），形式 `"id" to "⏯"`
+     */
+    fun media(
+        title: String,
+        subtitle: String? = null,
+        artwork: String? = null,
+        playing: Boolean = false,
+        progress: Float? = null,
+        vararg actions: Pair<String, String>,
+    ) {
+        blocks += WidgetBlock.Media(
+            title = title,
+            subtitle = subtitle,
+            artwork = artwork,
+            playing = playing,
+            progress = progress?.coerceIn(0f, 1f),
+            actions = actions.map { WidgetAction(id = it.first, label = it.second) },
+        )
+    }
+
+    /** 四宫格模板：最多 4 个快捷操作，形式 `"id" to "文字"`。 */
+    fun grid(vararg items: Pair<String, String>) {
+        blocks += WidgetBlock.Grid(
+            items = items.take(4).map { WidgetAction(id = it.first, label = it.second) },
+        )
+    }
+
     /** 事件处理完后打开某个界面。 */
     fun open(
         component: String,

@@ -536,3 +536,31 @@ I ExternalWidgetHost: discover: 3 widgets from 1 providers
             "data": null, "extras": {} }
 }
 ```
+
+## 新增布局模板（块类型）
+
+| 类型 | JSON `type` | 字段 | 用途 |
+| --- | --- | --- | --- |
+| `Media` | `media` | `title` / `subtitle` / `artwork` / `playing` / `progress` / `actions[]` | 音乐播放器：封面方块 + 标题副标题 + 进度 + 按钮 |
+| `Grid` | `grid` | `items[]`（最多 4 个） | 四宫格快捷入口（2×2） |
+
+DSL 用法：
+
+```kotlin
+media(
+    title = "晴天",
+    subtitle = "周杰伦 · 3:29",
+    playing = true,
+    progress = 0.42f,
+    "prev" to "⏮", "toggle" to "⏸", "next" to "⏭",
+)
+
+grid(
+    "home" to "回家",
+    "work" to "公司",
+    "alarm" to "闹钟",
+    "timer" to "计时",
+)
+```
+
+点击任一按钮/格子都会回调 `sendEvent(widgetId, eventId)`，宿主用返回的新内容刷新卡片。

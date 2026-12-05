@@ -149,6 +149,23 @@ object WidgetCodec {
             put("items", JSONArray().apply { block.items.forEach { put(encodeAction(it)) } })
         }
 
+        is WidgetBlock.Media -> JSONObject().apply {
+            put("type", "media")
+            put("title", block.title)
+            block.subtitle?.let { put("subtitle", it) }
+            block.artwork?.let { put("artwork", it) }
+            if (block.playing) put("playing", true)
+            block.progress?.let { put("progress", it.coerceIn(0f, 1f)) }
+            if (block.actions.isNotEmpty()) {
+                put("actions", JSONArray().apply { block.actions.forEach { put(encodeAction(it)) } })
+            }
+        }
+
+        is WidgetBlock.Grid -> JSONObject().apply {
+            put("type", "grid")
+            put("items", JSONArray().apply { block.items.forEach { put(encodeAction(it)) } })
+        }
+
         WidgetBlock.Divider -> JSONObject().apply { put("type", "divider") }
     }
 
@@ -180,6 +197,21 @@ object WidgetCodec {
         )
 
         "rows" -> WidgetBlock.Rows(items = decodeActions(json.optJSONArray("items")))
+
+        "media" -> WidgetBlock.Media(
+            title = json.optString("title"),
+            subtitle = json.optString("subtitle").takeIf { it.isNotBlank() },
+            artwork = json.optString("artwork").takeIf { it.isNotBlank() },
+            playing = json.optBoolean("playing", false),
+            progress = if (json.has("progress")) {
+                json.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f)
+            } else {
+                null
+            },
+            actions = decodeActions(json.optJSONArray("actions")),
+        )
+
+        "grid" -> WidgetBlock.Grid(items = decodeActions(json.optJSONArray("items")))
 
         "divider" -> WidgetBlock.Divider
 
