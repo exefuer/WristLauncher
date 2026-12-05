@@ -180,6 +180,31 @@ fun AppListScreen(
                 edgeContentColor = edgeContentColor,
             )
         }
+
+        AppListViewStyle.SYSTEM_DRAWER -> {
+            // 交给小米手表系统桌面：直接打开它的「全部应用」界面，然后回到表盘。
+            // 和之前的第三方抽屉一样：不要立刻 onClose，否则对方会被带回后台。
+            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            LaunchedEffect(Unit) {
+                val intent = com.exefuer.launcher.data.AppViewPreferences.resolveSystemDrawerIntent(context)
+                if (intent == null) {
+                    onClose?.invoke()
+                    return@LaunchedEffect
+                }
+                runCatching { context.startActivity(intent) }
+                    .onFailure { onClose?.invoke() }
+            }
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        onClose?.invoke()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+        }
     }
 }
 
