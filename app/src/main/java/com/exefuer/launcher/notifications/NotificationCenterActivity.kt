@@ -58,7 +58,7 @@ class NotificationCenterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
-        overridePendingTransition(R.anim.control_center_in, 0)
+        overridePendingTransition(R.anim.notification_center_in, 0)
         NotificationAccess.init(this)
 
         setContent {
@@ -71,7 +71,7 @@ class NotificationCenterActivity : ComponentActivity() {
     override fun finish() {
         super.finish()
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, R.anim.control_center_out)
+        overridePendingTransition(0, R.anim.notification_center_out)
     }
 }
 
@@ -102,8 +102,8 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 inputDeviceId: Int,
                 orientation: androidx.compose.foundation.gestures.Orientation,
             ) {
-                // 顺时针（正向）退回表盘；其余交给列表滚动
-                if (delta > 0f && !listState.canScrollBackward) {
+                // 只有滚到**底部**再顺时针才退出；否则交给列表滚动
+                if (delta > 0f && !listState.canScrollForward) {
                     onClose()
                     return
                 }
@@ -132,7 +132,7 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                     .focusRequester(focusRequester)
                     .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
                 contentPadding = padding,
-                rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState),
+
             ) {
                 item {
                     ListHeader(
