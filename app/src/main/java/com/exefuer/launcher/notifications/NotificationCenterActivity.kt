@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,6 +79,10 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val focusRequester = remember { FocusRequester() }
 
+    val palette by com.exefuer.launcher.theme.FacePalette.container
+    val accent by com.exefuer.launcher.theme.FacePalette.accent
+    LaunchedEffect(Unit) { com.exefuer.launcher.theme.FacePalette.refresh(context) }
+
     var hasAccess by remember { mutableStateOf(NotificationAccess.hasListenerAccess(context)) }
     var grantFailed by remember { mutableStateOf(false) }
 
@@ -111,15 +116,7 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
     AppScaffold(timeText = {}) {
         ScreenScaffold(
             scrollState = listState,
-            edgeButton = {
-                Button(
-                    onClick = onClose,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) { Text("返回") }
-            },
+
         ) { padding ->
             ScalingLazyColumn(
                 state = listState,
@@ -131,7 +128,20 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                 scalingParams = androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults.scalingParams(),
             ) {
                 item {
-                    ListHeader { Text("通知") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ListHeader(modifier = Modifier.weight(1f)) { Text("通知") }
+                        Button(
+                            onClick = { clearAllNotifications() },
+                            colors = ButtonDefaults.buttonColors(
+                                // 表盘取色：底色用表盘主色，文字用强调色
+                                containerColor = palette,
+                                contentColor = accent,
+                            ),
+                        ) { Text("清除全部") }
+                    }
                 }
 
                 if (grantFailed) {
@@ -181,6 +191,12 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** 清除全部：先清自己的列表，再让系统把通知也撤掉（需要监听服务在线）。 */
+private fun clearAllNotifications() {
+    NotificationStore.clear()
+    runCatching { WanQiNotificationListener.instance?.cancelAllNotifications() }
 }
 
 @Composable

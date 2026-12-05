@@ -19,6 +19,16 @@ import android.util.Log
  */
 class WanQiNotificationListener : NotificationListenerService() {
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         NotificationAccess.markConnected(true)
@@ -37,6 +47,13 @@ class WanQiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         sbn?.key?.let(NotificationStore::onRemoved)
+    }
+
+    companion object {
+        /** 当前连接的服务实例；清空通知时用它调 cancelAllNotifications()。 */
+        @Volatile
+        var instance: WanQiNotificationListener? = null
+            private set
     }
 
     private fun rebuildFromActive() {
