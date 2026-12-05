@@ -3,11 +3,21 @@ package com.exefuer.launcher.controlcenter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
+import androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import com.exefuer.launcher.R
 import com.exefuer.launcher.theme.腕启Theme
 
 /**
  * 控制中心：独立 Activity，从屏幕下方平移进入（不再跟手拖动）。
+ *
+ * 表冠：逆时针旋转（delta < 0）退回表盘。
  */
 class ControlCenterActivity : ComponentActivity() {
 
@@ -15,9 +25,37 @@ class ControlCenterActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
         overridePendingTransition(R.anim.control_center_in, 0)
+
         setContent {
             腕启Theme {
-                ControlCenterDrawer(onClose = { finish() })
+                val close: () -> Unit = { finish() }
+                val focusRequester = androidx.compose.runtime.remember { FocusRequester() }
+                val rotaryBehavior = androidx.compose.runtime.remember {
+                    object : RotaryScrollableBehavior {
+                        override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
+                            timestampMillis: Long,
+                            delta: Float,
+                            inputDeviceId: Int,
+                            orientation: androidx.compose.foundation.gestures.Orientation,
+                        ) {
+                            // 逆时针（负向）退回表盘
+                            if (delta < 0f) close()
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusRequester(focusRequester)
+                        .requestFocusOnHierarchyActive()
+                        .rotaryScrollable(
+                            behavior = rotaryBehavior,
+                            focusRequester = focusRequester,
+                        ),
+                ) {
+                    ControlCenterDrawer(onClose = close)
+                }
             }
         }
     }
