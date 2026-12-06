@@ -314,6 +314,13 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                         return@LaunchedEffect
                     }
                 }
+                if (style == com.exefuer.launcher.data.AppListViewStyle.HYPERWEAR) {
+                    val intent = com.exefuer.launcher.data.AppViewPreferences
+                        .resolveHyperwearDrawer(mainContext)
+                    if (intent != null && runCatching { mainContext.startActivity(intent) }.isSuccess) {
+                        return@LaunchedEffect
+                    }
+                }
                 screen = LauncherScreen.APPS
             } else {
                 screen = LauncherScreen.WATCH_FACE
