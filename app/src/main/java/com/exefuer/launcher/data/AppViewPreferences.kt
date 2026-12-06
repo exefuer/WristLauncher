@@ -21,12 +21,6 @@ enum class AppListViewStyle(val label: String) {
      * 只有小米 Watch 5 / eSIM 这类机型上才有这个入口，其它设备不显示。
      */
     SYSTEM_DRAWER("系统桌面"),
-
-    /**
-     * NeoWearLauncher（`com.hyperwear.launcher`）的应用抽屉：
-     * 装了它就多一个选项，选中后打开应用列表会直接拉起对方的抽屉界面。
-     */
-    HYPERWEAR("NeoWearLauncher"),
 }
 
 /** 应用列表样式偏好（默认蜂窝）。 */
@@ -37,9 +31,6 @@ object AppViewPreferences {
 
     /** 小米手表系统桌面的包名 */
     const val MIWEAR_HOME_PACKAGE = "com.xiaomi.miwear.home"
-
-    /** NeoWearLauncher（HyperWear）包名 */
-    const val HYPERWEAR_PACKAGE = "com.hyperwear.launcher"
 
     /** 系统「全部应用」界面的 Activity（截图中看到的那个） */
     private const val MIWEAR_ALL_APPS_ACTIVITY = "com.xiaomi.miwear.home.launcher.AllAppsLauncherActivity"
@@ -74,35 +65,10 @@ object AppViewPreferences {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    /** NeoWearLauncher 的应用抽屉：优先 ACTION_ALL_APPS，其次它的启动入口。 */
-    fun resolveHyperwearDrawer(context: Context): Intent? {
-        val pm = context.applicationContext.packageManager
-        if (runCatching { pm.getPackageInfo(HYPERWEAR_PACKAGE, 0) }.isFailure) return null
-
-        val allApps = Intent(Intent.ACTION_ALL_APPS)
-            .setPackage(HYPERWEAR_PACKAGE)
-            .addCategory(Intent.CATEGORY_DEFAULT)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { pm.resolveActivity(allApps, PackageManager.MATCH_DEFAULT_ONLY) }.getOrNull() != null) {
-            return allApps
-        }
-        return pm.getLaunchIntentForPackage(HYPERWEAR_PACKAGE)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    fun isHyperwearAvailable(context: Context): Boolean = resolveHyperwearDrawer(context) != null
-
     /** 当前可用的样式（没有系统桌面入口时不含「系统桌面」）。 */
     fun availableStyles(context: Context): List<AppListViewStyle> {
         val systemDrawer = isSystemDrawerAvailable(context)
-        val hyperwear = isHyperwearAvailable(context)
-        return AppListViewStyle.entries.filter { style ->
-            when (style) {
-                AppListViewStyle.SYSTEM_DRAWER -> systemDrawer
-                AppListViewStyle.HYPERWEAR -> hyperwear
-                else -> true
-            }
-        }
+        return AppListViewStyle.entries.filter { it != AppListViewStyle.SYSTEM_DRAWER || systemDrawer }
     }
 
     fun load(context: Context): AppListViewStyle {
@@ -112,10 +78,6 @@ object AppViewPreferences {
         val stored = AppListViewStyle.entries.firstOrNull { it.name == raw }
         // 存过「系统桌面」但换到没有它的设备：回落到蜂窝
         if (stored == AppListViewStyle.SYSTEM_DRAWER && !isSystemDrawerAvailable(context)) {
-            save(context, AppListViewStyle.HONEYCOMB)
-            return AppListViewStyle.HONEYCOMB
-        }
-        if (stored == AppListViewStyle.HYPERWEAR && !isHyperwearAvailable(context)) {
             save(context, AppListViewStyle.HONEYCOMB)
             return AppListViewStyle.HONEYCOMB
         }

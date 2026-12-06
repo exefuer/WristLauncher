@@ -205,30 +205,6 @@ fun AppListScreen(
             }
             Box(modifier = Modifier.fillMaxSize().background(Color.Black))
         }
-
-        AppListViewStyle.HYPERWEAR -> {
-            // 交给 NeoWearLauncher（com.hyperwear.launcher）的应用抽屉
-            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-            LaunchedEffect(Unit) {
-                val intent = com.exefuer.launcher.data.AppViewPreferences.resolveHyperwearDrawer(context)
-                if (intent == null) {
-                    onClose?.invoke()
-                    return@LaunchedEffect
-                }
-                runCatching { context.startActivity(intent) }
-                    .onFailure { onClose?.invoke() }
-            }
-            androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                        onClose?.invoke()
-                    }
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-            }
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-        }
     }
 }
 
