@@ -21,12 +21,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.CurvedLayout
+import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.curvedText
 
 /**
  * 小组件页的「列表」形态：一列卡片，表冠上下滚动（官方行为，自带震动）。
@@ -49,14 +52,21 @@ fun WidgetListPage(
 
     androidx.compose.runtime.key(resumeTick) {
         AppScaffold(timeText = {}) {
-            ScreenScaffold(scrollState = listState) { padding ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                ScreenScaffold(scrollState = listState) { padding ->
                 ScalingLazyColumn(
                     state = listState,
                     modifier = modifier
                         .fillMaxSize()
                         .requestFocusOnHierarchyActive()
                         .then(WidgetPageLongPressModifier(onLongPress)),
-                    contentPadding = padding,
+                    // 顶部留出弧形时钟的高度：不加的话第一张卡会被圆屏切掉
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 0.dp,
+                        end = 0.dp,
+                        top = 46.dp,
+                        bottom = padding.calculateBottomPadding(),
+                    ),
                 ) {
                     widgets.forEach { widget ->
                         item {
@@ -101,8 +111,44 @@ fun WidgetListPage(
                         }
                     }
                 }
+                }
+
+                // 官方风格的顶部弧形时间（沿圆屏上沿排布）
+                CurvedClockTime(
+                    color = accent,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(46.dp),
+                )
             }
         }
+    }
+}
+
+/** 顶部弧形时钟：沿屏幕上方弧线排 HH:mm，每分钟刷新一次。 */
+@Composable
+private fun CurvedClockTime(color: Color, modifier: Modifier = Modifier) {
+    val timeText = androidx.compose.runtime.produceState(initialValue = "") {
+        val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        while (true) {
+            value = formatter.format(java.util.Date())
+            kotlinx.coroutines.delay(15_000L)
+        }
+    }
+    CurvedLayout(
+        modifier = modifier,
+        anchor = 270f,
+    ) {
+        curvedText(
+            text = timeText.value,
+            color = color,
+            style = CurvedTextStyle(
+                fontSize = 15.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            ),
+            maxSweepAngle = 90f,
+        )
     }
 }
 
