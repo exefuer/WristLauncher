@@ -23,12 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.curvedText
 
 /**
@@ -47,14 +48,15 @@ fun WidgetListPage(
     onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberTransformingLazyColumnState()
+    val spec = androidx.wear.compose.material3.lazy.rememberTransformationSpec()
     val resumeTick = com.exefuer.launcher.rememberResumeTick()
 
     androidx.compose.runtime.key(resumeTick) {
         AppScaffold(timeText = {}) {
             Box(modifier = Modifier.fillMaxSize()) {
                 ScreenScaffold(scrollState = listState) { padding ->
-                ScalingLazyColumn(
+                TransformingLazyColumn(
                     state = listState,
                     modifier = modifier
                         .fillMaxSize()
@@ -74,7 +76,8 @@ fun WidgetListPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(CardHeight)
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 4.dp)
+                                    .transformedHeight(this, spec),
                             ) {
                                 WidgetCard(
                                     widget = widget,
@@ -106,7 +109,8 @@ fun WidgetListPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(CardHeight)
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 4.dp)
+                                    .transformedHeight(this, spec),
                             )
                         }
                     }
@@ -117,9 +121,8 @@ fun WidgetListPage(
                 CurvedClockTime(
                     color = accent,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(46.dp),
+                        .fillMaxSize()
+                        .padding(12.dp),
                 )
             }
         }
