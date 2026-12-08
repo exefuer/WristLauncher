@@ -71,7 +71,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 卡片固定高度：240dp 圆屏上，140dp 的卡片完整落在圆内（上下各留 50dp）。 */
-private val CardHeight = 140.dp
+internal val CardHeight = 140.dp
 
 /** 上下留白：让相邻卡片露出这么多，静止时也有"前后卡更小"的堆叠感。 */
 private val NeighborPeek = 50.dp
@@ -231,7 +231,7 @@ fun WidgetPage(
                 )
             }
         } else {
-            WidgetPager(
+            WidgetListPage(
                 widgets = widgets,
                 container = container,
                 accent = accent,
@@ -306,7 +306,7 @@ private fun WidgetPager(
         state = pagerState,
         modifier = modifier
             .requestFocusOnHierarchyActive()
-            .then(longPressModifier(onLongPress)),
+            .then(WidgetPageLongPressModifier(onLongPress)),
         contentPadding = PaddingValues(horizontal = 26.dp, vertical = NeighborPeek),
         // 表冠：一次一格翻页，不带震动
         rotaryScrollableBehavior = pagerRotary,
@@ -394,7 +394,7 @@ private fun WidgetPager(
  * 长按检测：在 Initial 阶段旁听、不消费事件，所以卡片内按钮和翻页都照常工作。
  * 按下后等 `longPressTimeout`：超时＝长按；期间抬手或移动超过 touch slop 就放弃。
  */
-private fun longPressModifier(onLongPress: () -> Unit): Modifier = Modifier.pointerInput(Unit) {
+internal fun WidgetPageLongPressModifier(onLongPress: () -> Unit): Modifier = Modifier.pointerInput(Unit) {
     val touchSlop = viewConfiguration.touchSlop
     val timeout = viewConfiguration.longPressTimeoutMillis
     awaitEachGesture {
@@ -539,7 +539,7 @@ private fun Modifier.widgetBackground(
 
 /** 编辑态末尾的「管理小组件」页：点开管理面板（开关 / 排序 / 恢复默认 / 重扫）。 */
 @Composable
-private fun ManageCard(
+internal fun ManageCard(
     container: Color,
     accent: Color,
     onClick: () -> Unit,
