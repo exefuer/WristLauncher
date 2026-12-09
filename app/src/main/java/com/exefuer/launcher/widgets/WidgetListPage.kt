@@ -3,7 +3,17 @@ package com.exefuer.launcher.widgets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,11 +85,10 @@ fun WidgetListPage(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(CardHeight)
-                                    .padding(vertical = 4.dp)
-                                    .transformedHeight(this, spec),
+                                    .aspectRatio(1f)
+                                    .padding(vertical = 6.dp),
                             ) {
-                                WidgetCard(
+                                CircularWidgetCard(
                                     widget = widget,
                                     container = container,
                                     accent = accent,
@@ -152,6 +161,57 @@ private fun CurvedClockTime(color: Color, modifier: Modifier = Modifier) {
             ),
             maxSweepAngle = 90f,
         )
+    }
+}
+
+/**
+ * 圆形卡片：贴合圆屏。从上到下 = 图标 → 标题 → 内容（垂直居中）→ 底部留空。
+ */
+@Composable
+private fun CircularWidgetCard(
+    widget: WatchWidget,
+    container: Color,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val chrome = widget.chrome
+    val titleColor = (chrome?.contentColor ?: Color.White).copy(alpha = 0.62f)
+    Column(
+        modifier = modifier
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .widgetBackground(
+                background = chrome?.background,
+                fallback = container,
+                scrim = chrome?.scrim ?: 0f,
+            )
+            .border(
+                width = 1.dp,
+                color = accent.copy(alpha = 0.18f),
+                shape = androidx.compose.foundation.shape.CircleShape,
+            )
+            .padding(horizontal = 30.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        WidgetIcon(widget = widget, tint = accent, sizeDp = 16)
+        Spacer(Modifier.height(4.dp))
+        Text(text = widget.title, color = titleColor, fontSize = 11.sp)
+
+        // 内容居中
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = content,
+            )
+        }
+
+        // 底部留空
+        Spacer(Modifier.height(14.dp))
     }
 }
 

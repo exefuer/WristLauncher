@@ -488,7 +488,7 @@ internal fun WidgetIcon(widget: WatchWidget, tint: Color, sizeDp: Int) {
 /**
  * 卡片背景修饰符：纯色 / 渐变 / 图片三种，图片按等比裁切铺满并叠 [scrim]。
  */
-private fun Modifier.widgetBackground(
+internal fun Modifier.widgetBackground(
     background: WidgetBackground?,
     fallback: Color,
     scrim: Float,
