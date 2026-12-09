@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
-import androidx.wear.compose.foundation.pager.VerticalPager
+import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior
@@ -52,10 +53,14 @@ fun WidgetListPage(
     editMode: Boolean,
     onEditConsumed: () -> Unit,
     onManage: () -> Unit,
+    /** 翻到第 0 页（表盘那一页）时回调，用来把小组件浮层关掉。 */
+    onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val pageCount = widgets.size + if (editMode) 1 else 0
-    val pagerState = rememberPagerState(initialPage = 0) { pageCount }
+    // 第 0 页是表盘（透明，透出下面的表盘），后面才是小组件
+    val widgetPages = widgets.size + if (editMode) 1 else 0
+    val pageCount = widgetPages + 1
+    val pagerState = rememberPagerState(initialPage = 1) { pageCount }
     val haptics = LocalHapticFeedback.current
     val resumeTick = com.exefuer.launcher.rememberResumeTick()
 
@@ -84,8 +89,15 @@ fun WidgetListPage(
         }
     }
 
+    // 停在「表盘页」时把浮层关掉，回到真正的表盘
+    androidx.compose.runtime.LaunchedEffect(pagerState) {
+        androidx.compose.runtime.snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (page == 0) onClose()
+        }
+    }
+
     androidx.compose.runtime.key(resumeTick) {
-        VerticalPager(
+        HorizontalPager(
             state = pagerState,
             modifier = modifier
                 .fillMaxSize()
@@ -94,7 +106,12 @@ fun WidgetListPage(
             contentPadding = PaddingValues(0.dp),
             rotaryScrollableBehavior = pagerRotary,
         ) { page ->
-            if (page >= widgets.size) {
+            if (page == 0) {
+                // 表盘页：什么都不画，透出下面的表盘
+                return@HorizontalPager
+            }
+            val widgetIndex = page - 1
+            if (widgetIndex >= widgets.size) {
                 ManageCard(
                     container = container,
                     accent = accent,
@@ -103,10 +120,15 @@ fun WidgetListPage(
                         .fillMaxSize()
                         .padding(6.dp),
                 )
-                return@VerticalPager
+                return@HorizontalPager
             }
-            val widget = widgets[page]
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val widget = widgets[widgetIndex]
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(SolidColor(widgetPageBackground(container))),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularWidgetCard(
                     widget = widget,
                     container = container,

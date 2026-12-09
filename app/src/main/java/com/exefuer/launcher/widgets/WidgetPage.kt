@@ -160,36 +160,13 @@ fun WidgetPage(
     // 手指从右往左滑（内容向左）→ 回到表盘。
     // key 用 Unit：不要把每次重组新建的 lambda 当 key，否则滑到一半手势节点被重建。
     val closeCallback by rememberUpdatedState(onClose)
-    val swipeModifier = if (managerVisible) {
-        Modifier
-    } else {
-        Modifier.pointerInput(Unit) {
-            val threshold = 52.dp.toPx()
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                var totalX = 0f
-                var horizontal: Boolean? = null
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    val dx = change.position.x - change.previousPosition.x
-                    val dy = change.position.y - change.previousPosition.y
-                    if (horizontal == null && (abs(dx) > 10f || abs(dy) > 10f)) {
-                        horizontal = abs(dx) > abs(dy)
-                    }
-                    if (horizontal == true) totalX += dx
-                }
-                // 向右滑是系统返回手势，这里只承接「从右往左」的滑出
-                if (horizontal == true && totalX < -threshold) closeCallback()
-            }
-        }
-    }
+    // 横向分页后，「左滑退出」会和翻页手势冲突：退出由翻到第 0 页（表盘页）自动完成
+    val swipeModifier = Modifier
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(widgetPageBackground(container))
+            // 背景交给每一页自己画：第 0 页是表盘页，必须透明才能透出表盘
             .then(swipeModifier),
     ) {
         // 同一时刻只挂一个「吃表冠」的滚动容器：
