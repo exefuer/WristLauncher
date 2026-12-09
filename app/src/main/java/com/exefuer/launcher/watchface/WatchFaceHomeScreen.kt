@@ -284,9 +284,8 @@ fun WatchFaceHomeScreen(
                 }
             }
             when {
-                // 右滑 → 小组件页（手指向右，内容从左进来）
-                horizontal == true && totalX > horizontalThreshold -> openWidgetsCallback()
-                horizontal != false -> return@awaitEachGesture
+                // 表盘上右滑 = 无操作（不再打开小组件页，避免误触）
+                horizontal == true -> return@awaitEachGesture
                 // 从底部往上滑 → 控制中心
                 totalY < -threshold && startY > height * 0.55f -> openDrawerCallback()
                 // 从上半屏往下滑 → 通知中心
