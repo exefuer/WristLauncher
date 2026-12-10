@@ -383,11 +383,11 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
             visible = widgetsOpen,
             enter = slideInHorizontally(
                 animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                initialOffsetX = { fullWidth -> -fullWidth },
+                initialOffsetX = { fullWidth -> fullWidth },
             ) + fadeIn(animationSpec = tween(durationMillis = 180)),
             exit = slideOutHorizontally(
                 animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                targetOffsetX = { fullWidth -> -fullWidth },
+                targetOffsetX = { fullWidth -> fullWidth },
             ) + fadeOut(animationSpec = tween(durationMillis = 160)),
         ) {
             WidgetPage(
