@@ -53,7 +53,6 @@ import com.exefuer.launcher.data.AppListViewStyle
 import com.exefuer.launcher.data.AppViewPreferences
 import com.exefuer.launcher.theme.腕启Theme
 import com.exefuer.launcher.watchface.WatchFaceHomeScreen
-import com.exefuer.launcher.widgets.WidgetPage
 
 class MainActivity : ComponentActivity() {
 
@@ -334,11 +333,6 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         label = "faceAlpha",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
-    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -348,52 +342,37 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     alpha = faceAlpha
                 },
         ) {
-            WatchFaceHomeScreen(
-                onOpenApps = { screen = LauncherScreen.APPS },
-                onOpenWidgets = { if (!homeOverlayOpen) screen = LauncherScreen.WIDGETS },
-                onOpenNotifications = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                context,
-                                com.exefuer.launcher.notifications.NotificationCenterActivity::class.java,
-                            ),
-                        )
-                    }
-                },
-                onOpenControlCenter = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                context,
-                                com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
-                            ),
-                        )
-                    }
-                },
-                openFacePickerRequest = facePickerRequests.value,
-                active = screen == LauncherScreen.WATCH_FACE,
-                homeRequests = homeRequests.value,
-                onOverlayVisibilityChanged = { homeOverlayOpen = it },
-            )
-        }
-
-        // 小组件页：从左侧滑入（手指右滑时「上一页」从左进来）
-        AnimatedVisibility(
-            visible = widgetsOpen,
-            enter = slideInHorizontally(
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                initialOffsetX = { fullWidth -> fullWidth },
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-            exit = slideOutHorizontally(
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                targetOffsetX = { fullWidth -> fullWidth },
-            ) + fadeOut(animationSpec = tween(durationMillis = 160)),
-        ) {
-            WidgetPage(
-                onClose = { screen = LauncherScreen.WATCH_FACE },
-                homeRequests = homeRequests.value,
-            )
+            // 表盘 + 小组件在同一个横向 Pager 里，切换完全跟手
+            com.exefuer.launcher.widgets.HomePager(modifier = Modifier.fillMaxSize()) { faceActive ->
+                WatchFaceHomeScreen(
+                    onOpenApps = { screen = LauncherScreen.APPS },
+                    onOpenWidgets = { /* 小组件由 Pager 直接拖动进入，不再走回调 */ },
+                    onOpenNotifications = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    context,
+                                    com.exefuer.launcher.notifications.NotificationCenterActivity::class.java,
+                                ),
+                            )
+                        }
+                    },
+                    onOpenControlCenter = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    context,
+                                    com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
+                                ),
+                            )
+                        }
+                    },
+                    openFacePickerRequest = facePickerRequests.value,
+                    active = screen == LauncherScreen.WATCH_FACE && faceActive,
+                    homeRequests = homeRequests.value,
+                    onOverlayVisibilityChanged = { homeOverlayOpen = it },
+                )
+            }
         }
 
         // 蜂窝视图从中心放大进入，线性列表保持上滑
@@ -429,7 +408,6 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                 onClose = { screen = LauncherScreen.WATCH_FACE },
             )
         }
-    }
 }
 
 @WearPreviewDevices
