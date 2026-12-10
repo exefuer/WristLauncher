@@ -228,14 +228,8 @@ fun NotificationCenterScreen(onClose: () -> Unit) {
                     }
                 }
             }
-        }
     }
 }
-
-/** 清除全部：先清自己的列表，再让系统把通知也撤掉（需要监听服务在线）。 */
-private fun clearAllNotifications() {
-    NotificationStore.clear()
-    runCatching { WanQiNotificationListener.instance?.cancelAllNotifications() }
 }
 
 @Composable

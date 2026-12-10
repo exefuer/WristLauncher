@@ -32,6 +32,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -339,6 +345,51 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         label = "faceAlpha",
     )
 
+
+    // ---- 通知中心：跟手下拉抽屉 ----
+    var notificationsOpen by remember { mutableStateOf(false) }
+    val drawerProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val uiScope = rememberCoroutineScope()
+
+    fun openNotificationDrawer() {
+        notificationsOpen = true
+        uiScope.launch {
+            drawerProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    fun closeNotificationDrawer() {
+        uiScope.launch {
+            drawerProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            )
+            notificationsOpen = false
+        }
+    }
+
+    // 手指从顶部落下来就跟着走（progress = 位移 / 屏高）
+    val notificationDragModifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val height = size.height.toFloat()
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.position.y > height * 0.35f && !notificationsOpen) return@awaitEachGesture
+            val startProgress = drawerProgress.value
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dy = change.position.y - down.position.y
+                val target = (startProgress + dy / (height * 0.7f)).coerceIn(0f, 1f)
+                uiScope.launch { drawerProgress.snapTo(target) }
+            }
+            if (drawerProgress.value > 0.35f) openNotificationDrawer() else closeNotificationDrawer()
+        }
+    }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -346,7 +397,8 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     scaleX = faceScale
                     scaleY = faceScale
                     alpha = faceAlpha
-                },
+                }
+                .then(if (notificationsOpen) Modifier else notificationDragModifier),
         ) {
             // 表盘 + 小组件在同一个横向 Pager 里，切换完全跟手
             com.exefuer.launcher.widgets.HomePager(modifier = Modifier.fillMaxSize()) { faceActive ->
@@ -374,7 +426,7 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                         }
                     },
                     openFacePickerRequest = facePickerRequests.value,
-                    active = screen == LauncherScreen.WATCH_FACE && faceActive,
+                    active = screen == LauncherScreen.WATCH_FACE && faceActive && !notificationsOpen,
                     homeRequests = homeRequests.value,
                     onOverlayVisibilityChanged = { homeOverlayOpen = it },
                 )
@@ -382,6 +434,14 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         }
 
         // 蜂窝视图从中心放大进入，线性列表保持上滑
+        // 通知中心下拉抽屉
+        if (notificationsOpen || drawerProgress.value > 0f) {
+            com.exefuer.launcher.notifications.NotificationDrawer(
+                progress = drawerProgress.value,
+                onClose = { closeNotificationDrawer() },
+            )
+        }
+
         // 系统桌面启动期间：整屏纯黑，避免半透明窗口透出表盘
         if (blackout) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black))
