@@ -299,6 +299,9 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
     // 主页键：表盘/应用列表/小组件之间切换；但表盘上有浮层（控制中心、选择器、导入选择器）时，
     // 主页键只用来关掉浮层、留在表盘，不切到应用列表。
     var homeOverlayOpen by remember { mutableStateOf(false) }
+    // 拉起系统桌面（小米 AllApps）时先用纯黑盖住表盘：
+    // 对方的窗口是半透明的，不盖的话表盘会从上方漏出来
+    var blackout by remember { mutableStateOf(false) }
     LaunchedEffect(homeRequests.value) {
         android.util.Log.i("WanQiHome", "toggle req=${homeRequests.value} overlay=$homeOverlayOpen screen=$screen")
         if (homeRequests.value > 0 && !homeOverlayOpen) {
@@ -310,6 +313,8 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     val intent = com.exefuer.launcher.data.AppViewPreferences
                         .resolveSystemDrawerIntent(mainContext)
                     if (intent != null && runCatching { mainContext.startActivity(intent) }.isSuccess) {
+                        // 系统桌面是半透明窗口：先把表盘盖成纯黑
+                        blackout = true
                         return@LaunchedEffect
                     }
                 }
@@ -319,6 +324,7 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
             }
         }
     }
+
 
     val drawerOpen = screen == LauncherScreen.APPS
     val widgetsOpen = screen == LauncherScreen.WIDGETS
@@ -376,6 +382,11 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         }
 
         // 蜂窝视图从中心放大进入，线性列表保持上滑
+        // 系统桌面启动期间：整屏纯黑，避免半透明窗口透出表盘
+        if (blackout) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+        }
+
         val style = viewStyle
         AnimatedVisibility(
             visible = drawerOpen,
