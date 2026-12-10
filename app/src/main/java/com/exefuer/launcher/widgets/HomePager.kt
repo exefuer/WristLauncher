@@ -1,10 +1,9 @@
 package com.exefuer.launcher.widgets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,7 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,14 +41,11 @@ import com.exefuer.launcher.widgets.external.ExternalWidgetHost
 import com.exefuer.launcher.widgets.external.toWatchWidget
 
 /**
- * 主页 = 一个横向 Pager：
+ * 主页 = 一个横向 Pager（跟手）：
+ * 第 0 页表盘，第 1..n 页小组件；没有小组件时第 1 页是提示/管理入口。
  *
- * - 第 0 页：表盘（调用方传入的 [face]）；
- * - 第 1..n 页：小组件（圆形卡片）；
- * - 没有小组件时第 1 页是「还没有小组件」提示，可以直接进管理；
- * - 编辑态末尾多一页「管理小组件」。
- *
- * 手势/表冠都交给 Pager 自己处理，所以切换是**跟手**的（手指移动多少，页面就跟多少）。
+ * 注意：**不要**用 resumeTick 之类的东西给 Pager 重新建节点，
+ * 否则每次回到前台表盘都会重新加载，表现成「先闪一下内置表盘」。
  */
 @OptIn(ExperimentalWearFoundationApi::class)
 @Composable
@@ -85,76 +85,62 @@ fun HomePager(
         }
     }
 
-    // 页数：1 表盘 + 小组件 + （空态占位 / 编辑态管理页）
     val emptyPage = widgets.isEmpty()
     val pageCount = 1 + widgets.size + if (emptyPage || editMode) 1 else 0
     val pagerState = rememberPagerState(initialPage = 0) { pageCount }
 
-    val resumeTick = com.exefuer.launcher.rememberResumeTick()
-
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        androidx.compose.runtime.key(resumeTick) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                // 表冠：官方吸附行为，自带逐格震动
-                rotaryScrollableBehavior =
-                    androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.snapBehavior(pagerState),
-            ) { page ->
-                when {
-                    page == 0 -> {
-                        // 表盘页：只有停在这一页时才吃表冠/手势
-                        face(page == pagerState.currentPage)
-                    }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            // 表冠：官方吸附行为，自带逐格震动
+            rotaryScrollableBehavior =
+                androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.snapBehavior(pagerState),
+        ) { page ->
+            when {
+                page == 0 -> {
+                    // 表盘页：只有停在这一页时才吃表冠/手势
+                    face(page == pagerState.currentPage)
+                }
 
-                    page <= widgets.size -> {
-                        val widget = widgets[page - 1]
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    androidx.compose.ui.graphics.SolidColor(
-                                        widgetPageBackground(container),
-                                    ),
-                                ),
-                        ) {
-                            WidgetPageCard(
-                                widget = widget,
-                                container = container,
-                                accent = accent,
-                                editMode = editMode,
-                                onRemove = {
-                                    enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
-                                    editTick++
-                                },
-                                onLongPress = {
-                                    editMode = true
-                                    editTick++
-                                },
-                            )
-                        }
+                page <= widgets.size -> {
+                    val widget = widgets[page - 1]
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(SolidColor(widgetPageBackground(container))),
+                    ) {
+                        WidgetPageCard(
+                            widget = widget,
+                            container = container,
+                            accent = accent,
+                            editMode = editMode,
+                            onRemove = {
+                                enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
+                                editTick++
+                            },
+                            onLongPress = {
+                                editMode = true
+                                editTick++
+                            },
+                        )
                     }
+                }
 
-                    else -> {
-                        if (emptyPage) {
-                            EmptyOrManagePage(
-                                container = container,
-                                accent = accent,
-                                empty = true,
-                                onClick = { managerVisible = true },
-                            )
-                        } else {
-                            EmptyOrManagePage(
-                                container = container,
-                                accent = accent,
-                                empty = false,
-                                onClick = {
-                                    editMode = false
-                                    managerVisible = true
-                                },
-                            )
-                        }
-                    }
+                else -> {
+                    EmptyOrManagePage(
+                        container = container,
+                        accent = accent,
+                        empty = emptyPage,
+                        onClick = {
+                            if (emptyPage) {
+                                managerVisible = true
+                            } else {
+                                editMode = false
+                                managerVisible = true
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -184,7 +170,7 @@ private fun EmptyOrManagePage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.SolidColor(widgetPageBackground(container))),
+            .background(SolidColor(widgetPageBackground(container))),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -216,6 +202,7 @@ private fun EmptyOrManagePage(
         }
     }
 }
+
 /** 单张圆形小组件卡：贴合圆屏，长按进编辑，编辑态右上角 ×。 */
 @Composable
 fun WidgetPageCard(
@@ -239,17 +226,13 @@ fun WidgetPageCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clip(CircleShape)
                 .widgetBackground(
                     background = chrome?.background,
                     fallback = container,
                     scrim = chrome?.scrim ?: 0f,
                 )
-                .border(
-                    width = 1.dp,
-                    color = accent.copy(alpha = 0.18f),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                )
+                .border(width = 1.dp, color = accent.copy(alpha = 0.18f), shape = CircleShape)
                 .padding(horizontal = 38.dp, vertical = 46.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -263,9 +246,7 @@ fun WidgetPageCard(
                     .weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     widget.body()
                 }
             }
@@ -281,10 +262,7 @@ fun WidgetPageCard(
                 kotlinx.coroutines.delay(15_000L)
             }
         }
-        androidx.wear.compose.foundation.CurvedLayout(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            anchor = 270f,
-        ) {
+        CurvedLayout(modifier = Modifier.fillMaxSize().padding(12.dp), anchor = 270f) {
             curvedText(
                 text = timeText.value,
                 color = accent,
@@ -302,10 +280,10 @@ fun WidgetPageCard(
                     .align(Alignment.TopEnd)
                     .padding(top = 22.dp, end = 34.dp)
                     .size(22.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.32f))
                     .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onRemove,
                     ),
