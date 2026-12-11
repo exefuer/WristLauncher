@@ -57,19 +57,20 @@ fun LabelGridAppList(
     val rows = remember(apps) { apps.chunked(4) }
     val listState = rememberLazyListState()
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .requestFocusOnHierarchyActive()
                 .rotaryScrollable(
                     behavior = RotaryScrollableDefaults.behavior(listState),
                     focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
                 ),
             // 上下各留出一行的部分高度：相邻行会「露头」
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 54.dp, bottom = 118.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 46.dp, bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(rows) { row ->
                 Row(
@@ -91,9 +92,14 @@ fun LabelGridAppList(
             }
         }
 
-        // 底部「布局切换」
+        // 底部「布局切换」：单独占一行，不压在列表上
         if (onToggleStyle != null) {
-            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -122,12 +128,16 @@ private fun LabelGridItem(
         }
     }
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        // 固定行高：避免两行名称把下一行图标顶出去（截图里文字和图标互相压住）
+        modifier = modifier
+            .height(84.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(52.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.08f)),
         ) {
@@ -140,12 +150,12 @@ private fun LabelGridItem(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = app.label,
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
