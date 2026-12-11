@@ -15,6 +15,9 @@ enum class AppListViewStyle(val label: String) {
     /** 线性列表 */
     LIST("列表"),
 
+    /** 大图标网格：一行 4 个圆图标 + 两行名称，上下露出相邻行，底部「布局切换」 */
+    LABEL_GRID("网格"),
+
     /**
      * 系统桌面：交给小米手表自带的「全部应用」界面
      * （`com.xiaomi.miwear.home` 的 `AllAppsLauncherActivity`）。

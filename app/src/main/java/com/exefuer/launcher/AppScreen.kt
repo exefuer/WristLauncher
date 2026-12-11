@@ -181,6 +181,13 @@ fun AppListScreen(
             )
         }
 
+        AppListViewStyle.LABEL_GRID -> com.exefuer.launcher.applist.LabelGridAppList(
+            apps = loaded,
+            onOpen = { launchApp(context, it) },
+            onToggleStyle = onToggleStyle,
+            modifier = Modifier.fillMaxSize(),
+        )
+
         AppListViewStyle.SYSTEM_DRAWER -> {
             // 交给小米手表系统桌面：直接打开它的「全部应用」界面，然后回到表盘。
             // 和之前的第三方抽屉一样：不要立刻 onClose，否则对方会被带回后台。
