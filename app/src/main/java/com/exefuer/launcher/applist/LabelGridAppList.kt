@@ -57,19 +57,9 @@ fun LabelGridAppList(
     modifier: Modifier = Modifier,
     accent: Color = Color.White,
 ) {
-    // 一行 4 个、一行 3 个交替排列（和「图标」视图的节奏一致）
-    val rows = remember(apps) {
-        val result = mutableListOf<List<AppEntry>>()
-        var index = 0
-        var size = 3
-        while (index < apps.size) {
-            val end = minOf(index + size, apps.size)
-            result += apps.subList(index, end)
-            index = end
-            size = if (size == 4) 3 else 4
-        }
-        result
-    }
+    // 统一一行 4 个（和「图标」视图一致，只是带名称）
+    val rows = remember(apps) { apps.chunked(4) }
+
     val listState = rememberLazyListState()
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
@@ -108,17 +98,13 @@ fun LabelGridAppList(
                             scaleY = scale
                             alpha = 1f - 0.35f * distance
                         },
-                    horizontalArrangement = if (row.size == 3) {
-                        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    } else {
-                        Arrangement.SpaceEvenly
-                    },
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     row.forEach { app ->
                         LabelGridItem(
                             app = app,
                             onClick = { onOpen(app) },
-                            modifier = if (row.size == 3) Modifier.width(64.dp) else Modifier.weight(1f),
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
