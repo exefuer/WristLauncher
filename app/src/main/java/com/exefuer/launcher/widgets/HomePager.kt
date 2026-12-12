@@ -51,6 +51,10 @@ import com.exefuer.launcher.widgets.external.toWatchWidget
 @Composable
 fun HomePager(
     modifier: Modifier = Modifier,
+    /** 表盘页顺时针旋转表冠（打开控制中心）。 */
+    onCrownClockwise: () -> Unit = {},
+    /** 表盘页逆时针旋转表冠（打开通知中心）。 */
+    onCrownCounterClockwise: () -> Unit = {},
     face: @Composable (active: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -89,13 +93,52 @@ fun HomePager(
     val pageCount = 1 + widgets.size + if (emptyPage || editMode) 1 else 0
     val pagerState = rememberPagerState(initialPage = 0) { pageCount }
 
+    // 表冠：第 0 页（表盘）交给两个抽屉，其它页翻页
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val rotaryThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+    val pagerRotary = remember(pagerState, rotaryThreshold, pageCount, haptics) {
+        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
+            private var accumulated = 0f
+            private var lastTrigger = 0L
+
+            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: androidx.compose.foundation.gestures.Orientation,
+            ) {
+                accumulated += delta
+                if (kotlin.math.abs(accumulated) < rotaryThreshold) return
+                val clockwise = accumulated > 0f
+                accumulated = 0f
+
+                if (pagerState.currentPage == 0) {
+                    // 表盘页：顺时针 = 控制中心，逆时针 = 通知抽屉
+                    if (timestampMillis - lastTrigger < 350L) return
+                    lastTrigger = timestampMillis
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                    if (clockwise) onCrownClockwise() else onCrownCounterClockwise()
+                    return
+                }
+
+                val target = (pagerState.currentPage + if (clockwise) 1 else -1)
+                    .coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                if (target == pagerState.currentPage) return
+                haptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                )
+                pagerState.animateScrollToPage(target)
+            }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            // 表冠：官方吸附行为，自带逐格震动
-            rotaryScrollableBehavior =
-                androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.snapBehavior(pagerState),
+            rotaryScrollableBehavior = pagerRotary,
         ) { page ->
             when {
                 page == 0 -> {

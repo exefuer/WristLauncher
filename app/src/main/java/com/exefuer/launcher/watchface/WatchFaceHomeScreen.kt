@@ -218,33 +218,7 @@ fun WatchFaceHomeScreen(
     val openWidgetsCallback by rememberUpdatedState(onOpenWidgets)
     val openDrawerCallback by rememberUpdatedState(onOpenDrawer)
     val openNotificationsCallback by rememberUpdatedState(onOpenNotifications)
-    val drawerRotary = remember(rotaryThreshold) {
-        object : RotaryScrollableBehavior {
-            private var accumulated = 0f
-
-            override suspend fun CoroutineScope.performScroll(
-                timestampMillis: Long,
-                delta: Float,
-                inputDeviceId: Int,
-                orientation: Orientation,
-            ) {
-                accumulated += delta
-                if (abs(accumulated) >= rotaryThreshold) {
-                    // 顺时针（正向 delta）→ 控制中心；逆时针（负向）→ 应用列表
-                    val clockwise = accumulated > 0f
-                    accumulated = 0f
-                    if (clockwise) openDrawerCallback() else openNotificationsCallback()
-                }
-            }
-        }
-    }
-    val rotaryModifier = if (!active || pickerVisible || drawerOpen) {
-        Modifier
-    } else {
-        Modifier
-            .requestFocusOnHierarchyActive()
-            .rotaryScrollable(behavior = drawerRotary, focusRequester = focusRequester)
-    }
+    // 表冠旋转统一由 HomePager 处理（表盘页 = 控制中心/通知中心，小组件页 = 翻页），这里不再挂表冠。
 
     // 表盘不是前台（小组件页盖在上面）时不要响应手势。
     // 关键：pointerInput 的 key 必须是常量，不能用 active / lambda ——
@@ -298,7 +272,6 @@ fun WatchFaceHomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .then(rotaryModifier)
             // 下半屏上滑 → 应用列表；上沿下滑 → 控制中心；右滑 → 小组件页。
             // 表盘本体是 AndroidView 会吃掉点击，所以用 Initial 阶段旁听。
             .then(gestureModifier),

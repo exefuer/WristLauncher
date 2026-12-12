@@ -401,7 +401,21 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                 .then(if (notificationsOpen) Modifier else notificationDragModifier),
         ) {
             // 表盘 + 小组件在同一个横向 Pager 里，切换完全跟手
-            com.exefuer.launcher.widgets.HomePager(modifier = Modifier.fillMaxSize()) { faceActive ->
+            com.exefuer.launcher.widgets.HomePager(
+                modifier = Modifier.fillMaxSize(),
+                // 表盘页表冠：顺时针 → 控制中心，逆时针 → 通知抽屉
+                onCrownClockwise = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                context,
+                                com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
+                            ),
+                        )
+                    }
+                },
+                onCrownCounterClockwise = { openNotificationDrawer() },
+            ) { faceActive ->
                 WatchFaceHomeScreen(
                     onOpenApps = { screen = LauncherScreen.APPS },
                     onOpenWidgets = { /* 小组件由 Pager 直接拖动进入，不再走回调 */ },
