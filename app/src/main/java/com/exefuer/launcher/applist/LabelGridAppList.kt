@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -57,12 +59,11 @@ fun LabelGridAppList(
     val rows = remember(apps) { apps.chunked(4) }
     val listState = rememberLazyListState()
 
-    Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
+                .fillMaxSize()
                 .requestFocusOnHierarchyActive()
                 .rotaryScrollable(
                     behavior = RotaryScrollableDefaults.behavior(listState),
@@ -72,9 +73,28 @@ fun LabelGridAppList(
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 46.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            items(rows) { row ->
+            itemsIndexed(rows) { index, row ->
+                // 鱼眼：越靠近屏幕中心越大，越靠上下边缘越小
+                val layout = listState.layoutInfo
+                val itemInfo = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                val itemCenter = itemInfo?.let { it.offset + it.size / 2f } ?: viewportCenter
+                val half = (layout.viewportEndOffset - layout.viewportStartOffset) / 2f
+                val distance = if (half > 0f) {
+                    (kotlin.math.abs(itemCenter - viewportCenter) / half).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val scale = 1f - 0.30f * distance
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.35f * distance
+                        },
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     row.forEach { app ->
@@ -90,24 +110,26 @@ fun LabelGridAppList(
                     }
                 }
             }
-        }
 
-        // 底部「布局切换」：单独占一行，不压在列表上
-        if (onToggleStyle != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable(onClick = onToggleStyle)
-                        .padding(horizontal = 18.dp, vertical = 7.dp),
-                ) {
-                    Text(text = "布局切换", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp)
+            // 「布局切换」作为列表最后一项，跟着列表一起滚动
+            if (onToggleStyle != null) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .clickable(onClick = onToggleStyle)
+                                .padding(horizontal = 18.dp, vertical = 7.dp),
+                        ) {
+                            Text(text = "布局切换", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }
