@@ -231,7 +231,34 @@ private fun ControlTile(
         modifier = Modifier
             .size(TileSize)
             .clip(CircleShape)
-            .background(if (active) accent else container)
+            // 玻璃质感：半透明着色 + 竖向高光 + 亮边（近似 HyperOS Glass）
+            .background(
+                if (active) {
+                    accent.copy(alpha = 0.30f)
+                } else {
+                    container.copy(alpha = 0.26f)
+                },
+            )
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.04f),
+                        Color.Black.copy(alpha = 0.10f),
+                    ),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.10f),
+                        Color.Black.copy(alpha = 0.20f),
+                    ),
+                ),
+                shape = CircleShape,
+            )
             .then(
                 if (pressed) {
                     Modifier.border(1.5.dp, RingColor, CircleShape)
@@ -265,7 +292,27 @@ private fun BatteryTile(percent: Int) {
         modifier = Modifier
             .size(TileSize)
             .clip(CircleShape)
-            .background(container),
+            .background(container.copy(alpha = 0.26f))
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.04f),
+                        Color.Black.copy(alpha = 0.10f),
+                    ),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.10f),
+                        Color.Black.copy(alpha = 0.20f),
+                    ),
+                ),
+                shape = CircleShape,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
