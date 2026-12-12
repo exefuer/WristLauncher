@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,7 +84,7 @@ fun LabelGridAppList(
                 ),
             // 上下各留出一行的部分高度：相邻行会「露头」
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 46.dp, bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             itemsIndexed(rows) { index, row ->
                 // 鱼眼：越靠近屏幕中心越大，越靠上下边缘越小
@@ -107,13 +108,17 @@ fun LabelGridAppList(
                             scaleY = scale
                             alpha = 1f - 0.35f * distance
                         },
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = if (row.size == 3) {
+                        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    } else {
+                        Arrangement.SpaceEvenly
+                    },
                 ) {
                     row.forEach { app ->
                         LabelGridItem(
                             app = app,
                             onClick = { onOpen(app) },
-                            modifier = Modifier.weight(1f),
+                            modifier = if (row.size == 3) Modifier.width(64.dp) else Modifier.weight(1f),
                         )
                     }
 
