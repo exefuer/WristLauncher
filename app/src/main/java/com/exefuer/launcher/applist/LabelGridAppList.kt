@@ -60,7 +60,7 @@ fun LabelGridAppList(
     val rows = remember(apps) {
         val result = mutableListOf<List<AppEntry>>()
         var index = 0
-        var size = 4
+        var size = 3
         while (index < apps.size) {
             val end = minOf(index + size, apps.size)
             result += apps.subList(index, end)
