@@ -69,12 +69,6 @@
             </intent-filter>
         </activity>
 
-        <!-- 通知中心：表冠逆时针 / 表盘下拉进入 -->
-        <activity
-            android:name=".notifications.NotificationCenterActivity"
-            android:exported="false"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.DeviceDefault" />
 
         <!-- 通知监听服务：权限由 root / Shizuku 自动授予（cmd notification allow_listener） -->
         <service

@@ -405,16 +405,7 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                 WatchFaceHomeScreen(
                     onOpenApps = { screen = LauncherScreen.APPS },
                     onOpenWidgets = { /* 小组件由 Pager 直接拖动进入，不再走回调 */ },
-                    onOpenNotifications = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    context,
-                                    com.exefuer.launcher.notifications.NotificationCenterActivity::class.java,
-                                ),
-                            )
-                        }
-                    },
+                    onOpenNotifications = { openNotificationDrawer() },
                     onOpenControlCenter = {
                         runCatching {
                             context.startActivity(

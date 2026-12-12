@@ -82,7 +82,7 @@ fun NotificationDrawer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 22.dp, end = 22.dp, top = 12.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 30.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
