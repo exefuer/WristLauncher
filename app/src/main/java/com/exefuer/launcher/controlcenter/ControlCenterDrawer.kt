@@ -5,6 +5,8 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,6 +85,8 @@ fun ControlCenterDrawer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // 240dp 高的圆屏放不下「状态栏 + 设备卡 + 3×60dp 开关」，允许上下滚动
+                .verticalScroll(rememberScrollState())
                 .padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -26,12 +26,6 @@ class ControlCenterActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         overridePendingTransition(R.anim.control_center_in, 0)
 
-        // 设计规范：透明窗口 + 系统窗口背后模糊，半径 49px（约 24.5dp），不加压暗层
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            val radius = (24.5f * resources.displayMetrics.density).toInt()
-            window.setBackgroundBlurRadius(radius)
-        }
         window.setDimAmount(0f)
 
         setContent {
@@ -64,6 +58,16 @@ class ControlCenterActivity : ComponentActivity() {
                 ) {
                     ControlCenterDrawer(onClose = close)
                 }
+            }
+        }
+
+        // 设计规范：透明窗口 + 窗口背后模糊 24.5dp。
+        // 必须等 DecorView 创建后再设置（在 onCreate 里直接调会 NPE）
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            val radius = (24.5f * resources.displayMetrics.density).toInt()
+            window.decorView.post {
+                runCatching { window.setBackgroundBlurRadius(radius) }
             }
         }
     }
