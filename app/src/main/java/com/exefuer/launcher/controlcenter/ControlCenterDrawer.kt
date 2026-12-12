@@ -5,79 +5,66 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.ripple
 import com.exefuer.launcher.R
 import com.exefuer.launcher.settings.SettingsActivity
 import kotlinx.coroutines.delay
 
-// 抽屉底色固定暖黑；胶囊底色取当前表盘的色
-private val DrawerBackground = Color(0xFF0E0D0C)
-private val IconColor = Color(0xFFEFE3C8)
-private val IconActiveColor = Color(0xFF201F1D)
-private val RingColor = Color(0x99EFE3C8)
-
-/** 胶囊按钮的基准宽度 / 按下时的宽度。 */
-private val TileSize = 54.dp
-private val TileWidth = 62.dp
-private val TilePressedWidth = 72.dp
-private val TileHeight = 46.dp
+// 设计规范（小米手表 UI：控制中心）
+private val AccentOn = Color(0xFF277AF7).copy(alpha = 0.55f)
+private val ToggleOff = Color.Black.copy(alpha = 0.55f)
+private val IconWhite = Color(0xFFFAFAFA)
 
 /**
- * 主界面下拉抽屉：3×3 排列的胶囊按钮（纯图标，无文字），第三行是电量 + 设置。
- *
- * 按下时胶囊变宽、并描一圈米色圆环；「勿扰」「静音」只显示当前状态，点按不改变系统设置；
- * 电量按钮显示当前电量百分比。
+ * 控制中心（对照 xmw5ui.html「控制中心」一节）：
+ * - 透明窗口 + 系统窗口背后模糊（见 ControlCenterActivity），不加压暗层；
+ * - 开关 60dp 圆、每行 3 个、间距 2dp；关 = 黑 55%，开 = #277AF7 55%；
+ * - 设备卡高 64dp、黑 40%、圆角 20dp；
+ * - 靠近上下边缘的开关缩小变淡，最小 0.333。
  */
 @Composable
 fun ControlCenterDrawer(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
 
-    // 状态从进程缓存读：再次下拉时立刻是上次的值，不会先闪 0% 再跳
     LaunchedEffect(Unit) {
         ControlCenterState.refresh(context)
         com.exefuer.launcher.theme.FacePalette.refresh(context)
     }
-
-    // 打开期间低频刷新（2s）；值没变化就不写 state，抽屉不会每秒整体重组。
-    // 读系统状态在 ControlCenterState 内部的后台线程做。
     LaunchedEffect(Unit) {
         while (true) {
             delay(2_000L)
@@ -88,22 +75,43 @@ fun ControlCenterDrawer(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(DrawerBackground)
-            // 点空白处关闭
+            // 不铺底色：背景由窗口模糊提供
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                 onClose()
             },
-        contentAlignment = Alignment.Center,
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                ControlTile(
-                    iconRes = R.drawable.ic_data,
-                    description = "移动网络",
-                    onClick = {
+            // 状态栏：距顶 12dp，高 30dp；电量块 28×15，蓝牙在半透明白色小方块里
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                BluetoothChip()
+                Spacer(Modifier.width(8.dp))
+                BatteryPill(percent = ControlCenterState.batteryPercent)
+                Spacer(Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // 设备卡：高 64dp、黑 40%、圆角 20dp
+            DeviceCard()
+
+            Spacer(Modifier.height(10.dp))
+
+            // 开关网格：3 个一行、60dp 圆、2dp 间距
+            ToggleRow(
+                listOf(
+                    ToggleSpec(R.drawable.ic_data, "移动网络") {
                         openSettings(
                             context,
                             Settings.ACTION_WIRELESS_SETTINGS,
@@ -111,11 +119,7 @@ fun ControlCenterDrawer(
                             Settings.ACTION_SETTINGS,
                         )
                     },
-                )
-                ControlTile(
-                    iconRes = R.drawable.ic_airplanemode,
-                    description = "飞行模式",
-                    onClick = {
+                    ToggleSpec(R.drawable.ic_airplanemode, "飞行模式") {
                         openSettings(
                             context,
                             Settings.ACTION_AIRPLANE_MODE_SETTINGS,
@@ -123,11 +127,7 @@ fun ControlCenterDrawer(
                             Settings.ACTION_SETTINGS,
                         )
                     },
-                )
-                ControlTile(
-                    iconRes = R.drawable.ic_wlan,
-                    description = "WLAN",
-                    onClick = {
+                    ToggleSpec(R.drawable.ic_wlan, "WLAN") {
                         openSettings(
                             context,
                             Settings.ACTION_WIFI_SETTINGS,
@@ -135,30 +135,23 @@ fun ControlCenterDrawer(
                             Settings.ACTION_SETTINGS,
                         )
                     },
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                DndTile()
-                SilentTile()
-                ControlTile(
-                    iconRes = R.drawable.ic_flashlight,
-                    description = "手电筒",
-                    onClick = {
+                ),
+                middle = false,
+            )
+            ToggleRow(
+                listOf(
+                    ToggleSpec(R.drawable.ic_nightlight, "勿扰", active = ControlCenterState.dndOn) {},
+                    ToggleSpec(R.drawable.ic_volume_off, "静音", active = ControlCenterState.silentOn) {},
+                    ToggleSpec(R.drawable.ic_flashlight, "手电筒") {
                         Toast.makeText(context, "手电筒暂未实现", Toast.LENGTH_SHORT).show()
                     },
-                )
-            }
-
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BatteryStateTile()
-                ControlTile(
-                    iconRes = R.drawable.ic_settings,
-                    description = "设置",
-                    onClick = {
+                ),
+                middle = true,
+            )
+            ToggleRow(
+                listOf(
+                    ToggleSpec(R.drawable.ic_battery, "电量", label2 = "${ControlCenterState.batteryPercent}%") {},
+                    ToggleSpec(R.drawable.ic_settings, "设置") {
                         runCatching {
                             context.startActivity(
                                 Intent(context, SettingsActivity::class.java)
@@ -166,179 +159,182 @@ fun ControlCenterDrawer(
                             )
                         }
                     },
-                )
-                ControlTile(
-                    iconRes = R.drawable.ic_widget_face,
-                    description = "回到表盘",
-                    onClick = { onClose() },
+                    ToggleSpec(R.drawable.ic_widget_face, "回到表盘") { onClose() },
+                ),
+                middle = false,
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            // 底部「完成」胶囊：80×33，白 18%
+            Box(
+                modifier = Modifier
+                    .size(width = 80.dp, height = 33.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "完成",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             }
         }
     }
 }
 
-/**
- * 勿扰 / 静音 / 电量三个"只读状态"磁贴：各自读取自己需要的字段，
- * 这样后台刷新时只有值变了的那一个磁贴重组，不会带着整个 3×3 抽屉一起重画。
- */
+private data class ToggleSpec(
+    @DrawableRes val iconRes: Int,
+    val label: String,
+    val active: Boolean = false,
+    val label2: String? = null,
+    val onClick: () -> Unit,
+)
+
 @Composable
-private fun DndTile() {
-    val active = ControlCenterState.dndOn
-    ControlTile(
-        iconRes = R.drawable.ic_nightlight,
-        description = "勿扰",
-        active = active,
-        onClick = { /* 仅显示状态 */ },
-    )
+private fun ToggleRow(toggles: List<ToggleSpec>, middle: Boolean) {
+    // 靠近上下边缘的一行缩小、变淡（最小 0.333）
+    val scale = if (middle) 1f else 0.72f
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (middle) 1f else 0.7f
+        },
+    ) {
+        toggles.forEach { spec ->
+            ToggleButton(spec = spec)
+        }
+    }
 }
 
 @Composable
-private fun SilentTile() {
-    val active = ControlCenterState.silentOn
-    ControlTile(
-        iconRes = R.drawable.ic_volume_off,
-        description = "静音",
-        active = active,
-        onClick = { /* 仅显示状态 */ },
-    )
-}
-
-@Composable
-private fun BatteryStateTile() {
-    BatteryTile(percent = ControlCenterState.batteryPercent)
-}
-
-/**
- * 纯图标胶囊按钮：按住时变宽 + 描一圈米色圆环，松手回弹。
- * 状态类按钮（勿扰/静音）开启时整颗胶囊变成米色、图标转深色。
- */
-@Composable
-private fun ControlTile(
-    @DrawableRes iconRes: Int,
-    description: String,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-
-    val contentColor = if (active) IconActiveColor else IconColor
-    // 胶囊底色取当前表盘主色，开启态用同色相的强调色
-    val container by com.exefuer.launcher.theme.FacePalette.container
-    val accent by com.exefuer.launcher.theme.FacePalette.accent
+private fun ToggleButton(spec: ToggleSpec) {
     Box(
         modifier = Modifier
-            .size(TileSize)
+            .size(60.dp)
             .clip(CircleShape)
-            // 玻璃质感：半透明着色 + 竖向高光 + 亮边（近似 HyperOS Glass）
-            .background(
-                if (active) {
-                    accent.copy(alpha = 0.30f)
-                } else {
-                    container.copy(alpha = 0.26f)
-                },
-            )
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.04f),
-                        Color.Black.copy(alpha = 0.10f),
-                    ),
-                ),
-            )
+            .background(if (spec.active) AccentOn else ToggleOff)
             .border(
-                width = 1.dp,
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.55f),
-                        Color.White.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.20f),
-                    ),
-                ),
+                width = 0.5.dp,
+                color = Color.White.copy(alpha = 0.10f),
                 shape = CircleShape,
             )
-            .then(
-                if (pressed) {
-                    Modifier.border(1.5.dp, RingColor, CircleShape)
-                } else {
-                    Modifier
-                },
+            .clickable(onClick = spec.onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (spec.label2 != null) {
+            Text(
+                text = spec.label2,
+                color = IconWhite,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick,
+        } else {
+            Icon(
+                painter = painterResource(id = spec.iconRes),
+                contentDescription = spec.label,
+                tint = IconWhite,
+                modifier = Modifier.size(26.dp),
             )
-            .semantics { contentDescription = description },
+        }
+    }
+}
+
+/** 电量块：28 × 15 dp 白色圆角块，数字写在块内。 */
+@Composable
+private fun BatteryPill(percent: Int) {
+    Box(
+        modifier = Modifier
+            .size(width = 28.dp, height = 15.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (percent in 0..100) "$percent" else "--",
+            color = Color.Black,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+/** 蓝牙图标：半透明白色小方块。 */
+@Composable
+private fun BluetoothChip() {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color.White.copy(alpha = 0.22f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(22.dp),
+            painter = painterResource(id = R.drawable.ic_airplanemode),
+            contentDescription = "蓝牙",
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.size(12.dp),
         )
     }
 }
 
-/** 电量圆钮：电池图标 + 百分比数字，不可点击。 */
+/** 设备卡：64dp 高、黑 40%、圆角 20dp，末尾一个「···」。 */
 @Composable
-private fun BatteryTile(percent: Int) {
-    val label = if (percent in 0..100) "$percent%" else "--"
-    val container by com.exefuer.launcher.theme.FacePalette.container
-    Column(
+private fun DeviceCard() {
+    Row(
         modifier = Modifier
-            .size(TileSize)
+            .width(196.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.40f)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        DeviceSlot()
+        Spacer(Modifier.width(10.dp))
+        DeviceSlot()
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.10f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "···", color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun DeviceSlot() {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
             .clip(CircleShape)
-            .background(container.copy(alpha = 0.26f))
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.04f),
-                        Color.Black.copy(alpha = 0.10f),
-                    ),
-                ),
-            )
-            .border(
-                width = 1.dp,
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.55f),
-                        Color.White.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.20f),
-                    ),
-                ),
-                shape = CircleShape,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .background(Color.White.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_battery),
+            painter = painterResource(id = R.drawable.ic_widget_face),
             contentDescription = null,
-            tint = IconColor,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            color = IconColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            tint = Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.size(26.dp),
         )
     }
 }
 
-/** 依次尝试多个设置页 action，都打不开就提示。 */
 private fun openSettings(context: Context, vararg actions: String) {
     for (action in actions) {
-        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (context.packageManager.resolveActivity(intent, 0) == null) continue
-        if (runCatching { context.startActivity(intent) }.isSuccess) return
+        val ok = runCatching {
+            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (ok) return
     }
-    Toast.makeText(context, "此设备没有对应的设置页", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "该设备不支持此设置页", Toast.LENGTH_SHORT).show()
 }

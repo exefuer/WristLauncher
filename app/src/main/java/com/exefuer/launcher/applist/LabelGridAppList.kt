@@ -47,7 +47,7 @@ import com.exefuer.launcher.data.AppEntry
 
 /**
  * 大图标网格（参考截图）：
- * 一行 4 个圆形图标 + 两行名称，上下露出相邻行，底部一个「布局切换」胶囊按钮。
+ * 一行 4 个圆形图标 + 两行名称，上下露出相邻行（鱼眼缩放/淡出），底部一个「布局切换」胶囊按钮。
  */
 @Composable
 fun LabelGridAppList(
@@ -72,12 +72,12 @@ fun LabelGridAppList(
                     behavior = RotaryScrollableDefaults.behavior(listState),
                     focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
                 ),
-            // 上下各留出一行的部分高度：相邻行会「露头」
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 46.dp, bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            // 上下留出空间让相邻行「露头」：鱼眼效果下边缘行缩小并淡出
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 28.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(rows) { index, row ->
-                // 鱼眼：越靠近屏幕中心越大，越靠上下边缘越小
+                // 鱼眼：越靠近屏幕中心越大，越靠上下边缘越小、越淡
                 val layout = listState.layoutInfo
                 val itemInfo = layout.visibleItemsInfo.firstOrNull { it.index == index }
                 val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
@@ -88,7 +88,8 @@ fun LabelGridAppList(
                 } else {
                     0f
                 }
-                val scale = 1f - 0.30f * distance
+                // 鱼眼强度更大：边缘最多缩小到 40%、淡出到 25%
+                val scale = 1f - 0.60f * distance
 
                 Row(
                     modifier = Modifier
@@ -96,15 +97,21 @@ fun LabelGridAppList(
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
-                            alpha = 1f - 0.35f * distance
+                            alpha = 1f - 0.75f * distance
                         },
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    row.forEach { app ->
+                    row.forEachIndexed { colIndex, app ->
+                        // 横向鱼眼：图标越靠行两端越小、越淡
+                        val hDistance = kotlin.math.abs(
+                            (colIndex + 0.5f) / row.size - 0.5f
+                        ) * 2f
                         LabelGridItem(
                             app = app,
                             onClick = { onOpen(app) },
                             modifier = Modifier.weight(1f),
+                            hScale = 1f - 0.40f * hDistance,
+                            hAlpha = 1f - 0.50f * hDistance,
                         )
                     }
 
@@ -141,6 +148,9 @@ private fun LabelGridItem(
     app: AppEntry,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // 横向鱼眼：当前图标在行内的缩放与透明度（由列位置决定）
+    hScale: Float = 1f,
+    hAlpha: Float = 1f,
 ) {
     var icon by remember(app) { mutableStateOf<ImageBitmap?>(AppDirectory.icon(app, AppDirectory.HEX_ICON_PX, true)) }
     LaunchedEffect(app) {
@@ -150,16 +160,22 @@ private fun LabelGridItem(
         }
     }
     Column(
-        // 固定行高：避免两行名称把下一行图标顶出去（截图里文字和图标互相压住）
+        // 固定行高：图标 + 间距 + 两行名称，收紧后让上下相邻行能露出更多
+        // 横向鱼眼：行两端的图标缩小并淡出（与行级纵向鱼眼叠加）
         modifier = modifier
-            .height(84.dp)
+            .height(70.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp),
+            .padding(horizontal = 2.dp)
+            .graphicsLayer {
+                scaleX = hScale
+                scaleY = hScale
+                alpha = hAlpha
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.08f)),
         ) {
@@ -172,12 +188,12 @@ private fun LabelGridItem(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = app.label,
             color = Color.White.copy(alpha = 0.88f),
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
+            fontSize = 8.sp,
+            lineHeight = 9.5.sp,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
