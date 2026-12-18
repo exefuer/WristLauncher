@@ -124,10 +124,30 @@ fun NestAppList(
     // 巢主视图只显示前 6 个应用，不再翻页
     val pageApps = apps.take(APPS_PER_PAGE)
 
+    // 巢主界面既不滚动也不翻页：必须挂一个「吃掉表冠」的行为，
+    // 否则表冠增量会穿透到后面的表盘 Pager（顺时针会误开控制中心）
+    val focusRequester = remember { FocusRequester() }
+    val swallowRotary = remember {
+        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
+            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: androidx.compose.foundation.gestures.Orientation,
+            ) {
+                // 空实现：只吞掉事件，不做任何动作
+            }
+        }
+    }
+    val resumeTick = rememberResumeTick()
+
+    androidx.compose.runtime.key(resumeTick) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .requestFocusOnHierarchyActive()
+            .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
     ) {
         val side = minOf(maxWidth, maxHeight)
         val iconSize = side * 0.21f
@@ -182,6 +202,7 @@ fun NestAppList(
                 )
                 .size(iconSize),
         )
+    }
     }
 }
 
