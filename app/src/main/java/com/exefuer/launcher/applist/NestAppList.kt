@@ -1,10 +1,15 @@
 package com.exefuer.launcher.applist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +42,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -59,6 +67,7 @@ import com.exefuer.launcher.data.AppDirectory
 import com.exefuer.launcher.data.AppEntry
 import com.exefuer.launcher.hex.IconGridAppList
 import com.exefuer.launcher.rememberResumeTick
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** 每页显示的应用数：6 个应用位（中心 1 + 外围 6 去掉底部入口）。 */
@@ -169,7 +178,49 @@ fun NestAppList(
         val baseLeft = (maxWidth - iconSize) / 2
         val baseTop = (maxHeight - iconSize) / 2
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        // 整个六边形可以拖动，但限定在半径 maxDrag 内；松手后弹回中心
+        val density = LocalDensity.current
+        val maxDrag = with(density) { (side * 0.12f).toPx() }
+        val dragOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+        val scope = rememberCoroutineScope()
+        val settleBack: () -> Unit = {
+            scope.launch {
+                dragOffset.animateTo(
+                    targetValue = Offset.Zero,
+                    animationSpec = spring(
+                        dampingRatio = 0.65f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+        }
+        val dragModifier = Modifier.pointerInput(maxDrag) {
+            detectDragGestures(
+                onDragEnd = { settleBack() },
+                onDragCancel = { settleBack() },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    val newOffset = dragOffset.value + dragAmount
+                    val length = newOffset.getDistance()
+                    val clamped = if (length > maxDrag && length > 0f) {
+                        newOffset * (maxDrag / length)
+                    } else {
+                        newOffset
+                    }
+                    scope.launch { dragOffset.snapTo(clamped) }
+                },
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = dragOffset.value.x
+                    translationY = dragOffset.value.y
+                }
+                .then(dragModifier),
+        ) {
             slotOffsets.forEachIndexed { index, (dx, dy) ->
                 val slotModifier = Modifier
                     .offset(
@@ -189,19 +240,19 @@ fun NestAppList(
                     NestEmptySlot(modifier = slotModifier)
                 }
             }
-        }
 
-        // 底部居中的入口：进入完整应用列表
-        NestEntryIcon(
-            onClick = { showFullList = true },
-            glyphSize = iconSize * 0.5f,
-            modifier = Modifier
-                .offset(
-                    x = baseLeft,
-                    y = baseTop + ring,
-                )
-                .size(iconSize),
-        )
+            // 底部居中的入口：进入完整应用列表
+            NestEntryIcon(
+                onClick = { showFullList = true },
+                glyphSize = iconSize * 0.5f,
+                modifier = Modifier
+                    .offset(
+                        x = baseLeft,
+                        y = baseTop + ring,
+                    )
+                    .size(iconSize),
+            )
+        }
     }
     }
 }
