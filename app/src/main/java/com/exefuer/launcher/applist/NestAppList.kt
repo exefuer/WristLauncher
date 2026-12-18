@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
@@ -129,7 +130,7 @@ fun NestAppList(
             .background(Color.Black),
     ) {
         val side = minOf(maxWidth, maxHeight)
-        val iconSize = side * 0.175f
+        val iconSize = side * 0.21f
         val ring = side * 0.29f
         val diagX = ring * 0.866f
         val diagY = ring * 0.5f
@@ -173,6 +174,7 @@ fun NestAppList(
         // 底部居中的入口：进入完整应用列表
         NestEntryIcon(
             onClick = { showFullList = true },
+            glyphSize = iconSize * 0.5f,
             modifier = Modifier
                 .offset(
                     x = baseLeft,
@@ -462,6 +464,7 @@ private fun NestEmptySlot(modifier: Modifier = Modifier) {
 @Composable
 private fun NestEntryIcon(
     onClick: () -> Unit,
+    glyphSize: Dp,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -475,7 +478,7 @@ private fun NestEntryIcon(
             painter = painterResource(id = R.drawable.ic_widget_apps),
             contentDescription = "完整应用列表",
             tint = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(glyphSize),
         )
     }
 }
