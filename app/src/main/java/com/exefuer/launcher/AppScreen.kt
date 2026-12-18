@@ -188,6 +188,14 @@ fun AppListScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        AppListViewStyle.NEST -> com.exefuer.launcher.applist.NestAppList(
+            apps = loaded,
+            onOpen = { launchApp(context, it) },
+            onClose = onClose,
+            onUninstall = { app -> uninstallApp(context, app) },
+            modifier = Modifier.fillMaxSize(),
+        )
+
         AppListViewStyle.SYSTEM_DRAWER -> {
             // 交给小米手表系统桌面：直接打开它的「全部应用」界面，然后回到表盘。
             // 和之前的第三方抽屉一样：不要立刻 onClose，否则对方会被带回后台。
@@ -425,4 +433,16 @@ internal fun launchApp(context: Context, entry: AppEntry) {
     } else {
         Toast.makeText(context, "无法启动此应用", Toast.LENGTH_SHORT).show()
     }
+}
+
+/**
+ * 拉起系统卸载界面（「巢」编辑模式里点 X 徽章时调用）。
+ * 系统应用会由系统自行拦截（弹「无法卸载」），不需要这里额外判断。
+ */
+internal fun uninstallApp(context: Context, entry: AppEntry) {
+    val intent = Intent(Intent.ACTION_DELETE,
+        android.net.Uri.parse("package:${entry.packageName}"))
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+        .onFailure { Toast.makeText(context, "无法卸载此应用", Toast.LENGTH_SHORT).show() }
 }

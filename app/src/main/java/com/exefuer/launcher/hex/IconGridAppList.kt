@@ -75,13 +75,19 @@ fun IconGridAppList(
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     /** 在顶部继续逆时针转表冠时回调（回表盘）。 */
     onClose: (() -> Unit)? = null,
+    /** 鱼眼强度（0–200），默认 100。 */
+    fisheyeStrengthPercent: Int = FISHEYE_STRENGTH,
+    /** 中心放大倍数（默认 1.0）；「巢」进入的完整列表用 >1 让中心更突出。 */
+    fisheyeCenterScale: Float = 1f,
+    /** 图标中心距相对图标直径的倍数（默认 1.02）；中心图标放大时同步放大以留出间距。 */
+    cellSpacingFactor: Float = 1.02f,
 ) {
     val density = LocalDensity.current
     val scroll = scrollState
     val focusRequester = remember { FocusRequester() }
 
     val iconPx = with(density) { ICON_SIZE.toPx() }
-    val cellPx = iconPx * 1.02f
+    val cellPx = iconPx * cellSpacingFactor
     val gridTop = with(density) { 64.dp.toPx() }
 
     val positions = remember(apps.size, cellPx) {
@@ -90,7 +96,7 @@ fun IconGridAppList(
     val minY = remember(positions) { positions.minOfOrNull { it.y } ?: 0f }
     val maxY = remember(positions) { positions.maxOfOrNull { it.y } ?: 0f }
     val contentHeightPx = gridTop * 2f + (maxY - minY) + cellPx
-    val minScale = fisheyeMinScale(FISHEYE_STRENGTH)
+    val minScale = fisheyeMinScale(fisheyeStrengthPercent)
     val closeCallback = androidx.compose.runtime.rememberUpdatedState(onClose)
 
     // 表冠：和线性列表一样用官方行为（滚动 + 每格震动都由它负责）
@@ -146,14 +152,20 @@ fun IconGridAppList(
                                 val dy = screenY - centerY
                                 val distance = hypot(dx, dy)
 
-                                val scale = if (FISHEYE_STRENGTH > 0) {
-                                    fisheyeScale(distance, maxDistance, minScale = minScale)
+                                val scale = if (fisheyeStrengthPercent > 0) {
+                                    fisheyeScale(
+                                        distance = distance,
+                                        maxDistance = maxDistance,
+                                        maxScale = fisheyeCenterScale,
+                                        minScale = minScale,
+                                        smooth = fisheyeCenterScale > 1f,
+                                    )
                                 } else {
                                     1f
                                 }
                                 scaleX = scale
                                 scaleY = scale
-                                alpha = if (FISHEYE_STRENGTH > 0) scale.coerceIn(0.24f, 1f) else 1f
+                                alpha = if (fisheyeStrengthPercent > 0) scale.coerceIn(0.24f, 1f) else 1f
 
                                 // 边缘行横向压缩：越靠上/下，整行越往中线收
                                 translationX = edgeSpacingCompressionHorizontalOffset(
@@ -161,7 +173,7 @@ fun IconGridAppList(
                                     screenCenterX = centerX,
                                     rowDistanceFromCenter = dy,
                                     screenHeight = viewportH,
-                                    strengthPercent = FISHEYE_STRENGTH,
+                                    strengthPercent = fisheyeStrengthPercent,
                                 )
                             },
                     )
@@ -200,10 +212,13 @@ internal fun fisheyeScale(
     maxDistance: Float,
     maxScale: Float = 1f,
     minScale: Float = 0.45f,
+    smooth: Boolean = false,
 ): Float {
     if (maxDistance <= 0f) return maxScale
     val t = (distance / maxDistance).coerceIn(0f, 1f)
-    return maxScale - (maxScale - minScale) * t
+    // smoothstep：中心/边缘变化更柔，不会出现「突然变小」的折线感
+    val eased = if (smooth) t * t * (3f - 2f * t) else t
+    return maxScale - (maxScale - minScale) * eased
 }
 
 /** Flue `fisheyeMinScale`：强度 100 → 0.58，强度 200 → 0.16。 */
