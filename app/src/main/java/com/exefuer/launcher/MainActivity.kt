@@ -346,19 +346,6 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         label = "faceAlpha",
     )
 
-    // 「巢」的进入转场由巢自己完成（黑色遮罩逐渐盖住表盘）。
-    // 转场期间让表盘保持绘制，否则表盘会先消失、看不到「逐渐变黑」。
-    var nestFaceKeepAlive by remember { mutableStateOf(false) }
-    LaunchedEffect(screen, viewStyle) {
-        if (screen == LauncherScreen.APPS && viewStyle == AppListViewStyle.NEST) {
-            nestFaceKeepAlive = true
-            kotlinx.coroutines.delay(600)
-            nestFaceKeepAlive = false
-        } else if (screen != LauncherScreen.APPS) {
-            nestFaceKeepAlive = false
-        }
-    }
-
 
     // ---- 通知中心：跟手下拉抽屉 ----
     var notificationsOpen by remember { mutableStateOf(false) }
@@ -446,7 +433,6 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     },
                     openFacePickerRequest = facePickerRequests.value,
                     active = screen == LauncherScreen.WATCH_FACE && faceActive && !notificationsOpen,
-                    keepFaceDrawn = nestFaceKeepAlive,
                     homeRequests = homeRequests.value,
                     onOverlayVisibilityChanged = { homeOverlayOpen = it },
                 )

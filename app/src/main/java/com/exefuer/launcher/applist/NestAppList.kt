@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -108,7 +110,6 @@ fun NestAppList(
     onUninstall: ((AppEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    var showFullList by remember { mutableStateOf(false) }
     var showEditMode by remember { mutableStateOf(false) }
 
     // 进入巢的转场（两步同时进行）：
@@ -138,22 +139,58 @@ fun NestAppList(
         }
     }
 
-    // 点击底部入口 → 完整应用列表：入口按钮放大变黑，里面揭示出应用列表
-    var openingFullList by remember { mutableStateOf(false) }
-    val revealProgress = remember { Animatable(0f) }
-    val revealScope = rememberCoroutineScope()
+    // 点击底部入口 → 完整应用列表：入口白色光环扩散 → 巢整体模糊淡出、完整列表模糊淡入
+    var fullList by remember { mutableStateOf(false) }
+    var listTransitionActive by remember { mutableStateOf(false) }
+    val listProgress = remember { Animatable(0f) }
+    val ringProgress = remember { Animatable(0f) }
+    val navScope = rememberCoroutineScope()
     val openFullList: () -> Unit = {
-        if (!showFullList && !openingFullList) {
-            openingFullList = true
-            revealScope.launch {
-                revealProgress.animateTo(
+        if (!fullList && !listTransitionActive) {
+            listTransitionActive = true
+            navScope.launch {
+                // 1) 入口按钮白色光环向外扩散
+                ringProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
                 )
-                showFullList = true
-                openingFullList = false
-                revealProgress.snapTo(0f)
+                ringProgress.snapTo(0f)
+                // 2) 巢模糊淡出，完整列表模糊淡入（同时进行）
+                listProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+                )
+                fullList = true
+                listTransitionActive = false
+                listProgress.snapTo(0f)
             }
+        }
+    }
+    val closeFullList: () -> Unit = {
+        if (fullList && !listTransitionActive) {
+            listTransitionActive = true
+            navScope.launch {
+                listProgress.snapTo(1f)
+                listProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                )
+                fullList = false
+                listTransitionActive = false
+                listProgress.snapTo(0f)
+            }
+        }
+    }
+    // 模糊分 4 档，避免逐帧重组整个列表
+    val blurSteps by remember {
+        androidx.compose.runtime.derivedStateOf {
+            (listProgress.value * 4f).coerceIn(0f, 4f).toInt()
+        }
+    }
+
+    if (fullList || listTransitionActive) {
+        BackHandler {
+            if (fullList && !listTransitionActive) closeFullList()
         }
     }
 
@@ -169,13 +206,12 @@ fun NestAppList(
         return
     }
 
-    if (showFullList) {
-        BackHandler { showFullList = false }
+    if (fullList && !listTransitionActive) {
         IconGridAppList(
             apps = apps,
             onOpen = onOpen,
             modifier = modifier,
-            onClose = { showFullList = false },
+            onClose = { closeFullList() },
             // 「图标」风格基础上加强鱼眼：中心更大、边缘更小、过渡用 smoothstep
             fisheyeStrengthPercent = 150,
             fisheyeCenterScale = 1.18f,
@@ -205,9 +241,29 @@ fun NestAppList(
     val resumeTick = rememberResumeTick()
 
     androidx.compose.runtime.key(resumeTick) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // 转场时垫一层纯黑，避免下层表盘从淡出的巢/淡入的列表后面透出来
+        if (listTransitionActive) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+        }
     BoxWithConstraints(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                // 转场时巢整体模糊淡出（t=0 时保持原样）
+                val t = listProgress.value.coerceIn(0f, 1f)
+                alpha = 1f - t
+                val s = 1f + 0.05f * t
+                scaleX = s
+                scaleY = s
+            }
+            .then(
+                if (blurSteps > 0) {
+                    Modifier.blur((blurSteps / 4f * 16f).dp)
+                } else {
+                    Modifier
+                },
+            )
             .requestFocusOnHierarchyActive()
             .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
     ) {
@@ -381,46 +437,65 @@ fun NestAppList(
             )
         }
 
-        // 点击底部入口：按钮放大变黑，里面是完整应用列表（圆形揭示）
-        if (openingFullList) {
-            val widthPx = with(density) { maxWidth.toPx() }
-            val heightPx = with(density) { maxHeight.toPx() }
-            val iconSizePx = sidePx * 0.24f
-            val baseLeftPx = (widthPx - iconSizePx) / 2f
-            val baseTopPx = (heightPx - iconSizePx) / 2f
-            // 入口按钮的圆心（屏幕坐标）
-            val entryCenter = Offset(
-                x = baseLeftPx + iconSizePx / 2f + dragOffset.value.x,
-                y = baseTopPx + ringPx + iconSizePx / 2f + dragOffset.value.y,
+        // 入口按钮被按下：白色光环向外扩散，衔接进入完整列表的转场
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val p = ringProgress.value
+            if (p > 0f) {
+                val widthPx = size.width
+                val heightPx = size.height
+                val iconSizePx = sidePx * 0.24f
+                val cx = (widthPx - iconSizePx) / 2f + iconSizePx / 2f + dragOffset.value.x
+                val cy = (heightPx - iconSizePx) / 2f + ringPx + iconSizePx / 2f + dragOffset.value.y
+                val entryScale = nestFisheyeScale(
+                    slotOffset = entryOffsetPx,
+                    dragOffset = dragOffset.value,
+                    maxDist = fisheyeMaxDist,
+                    maxScale = fisheyeMaxScale,
+                    minScale = fisheyeMinScale,
+                )
+                val startR = iconSizePx / 2f * entryScale
+                val r = startR * (1f + 1.8f * p)
+                drawCircle(
+                    color = Color.White.copy(alpha = (1f - p) * 0.85f),
+                    radius = r,
+                    center = Offset(cx, cy),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()),
+                )
+            }
+        }
+    }
+
+        // 完整列表层：模糊淡入（t=1 时清晰）；关闭时反向淡出
+        if (listTransitionActive) {
+            IconGridAppList(
+                apps = apps,
+                onOpen = onOpen,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val t = listProgress.value.coerceIn(0f, 1f)
+                        alpha = t
+                        val s = 0.95f + 0.05f * t
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .then(
+                        if (blurSteps < 4) {
+                            Modifier.blur(((4 - blurSteps) / 4f * 16f).dp)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                onClose = { closeFullList() },
+                fisheyeStrengthPercent = 150,
+                fisheyeCenterScale = 1.18f,
+                cellSpacingFactor = 1.16f,
             )
-            val entryScale = nestFisheyeScale(
-                slotOffset = entryOffsetPx,
-                dragOffset = dragOffset.value,
-                maxDist = fisheyeMaxDist,
-                maxScale = fisheyeMaxScale,
-                minScale = fisheyeMinScale,
-            )
-            val startRadius = iconSizePx / 2f * entryScale
-            // 一边放大一边往屏幕中心移动；终点圆心在屏幕中心，半径盖住整个屏幕
-            val screenCenter = Offset(widthPx / 2f, heightPx / 2f)
-            val maxRadius = hypot(widthPx / 2f, heightPx / 2f) + 8f
+            // 转场期间屏蔽触摸，避免误触
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .circleReveal(
-                        center = {
-                            val t = revealProgress.value
-                            Offset(
-                                x = entryCenter.x + (screenCenter.x - entryCenter.x) * t,
-                                y = entryCenter.y + (screenCenter.y - entryCenter.y) * t,
-                            )
-                        },
-                        radius = {
-                            startRadius + (maxRadius - startRadius) * revealProgress.value
-                        },
-                    )
                     .pointerInput(Unit) {
-                        // 揭示期间屏蔽点击，避免误触列表/下方图标
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -428,17 +503,7 @@ fun NestAppList(
                             }
                         }
                     },
-            ) {
-                IconGridAppList(
-                    apps = apps,
-                    onOpen = onOpen,
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { showFullList = false },
-                    fisheyeStrengthPercent = 150,
-                    fisheyeCenterScale = 1.18f,
-                    cellSpacingFactor = 1.16f,
-                )
-            }
+            )
         }
     }
     }
@@ -722,20 +787,6 @@ private fun nestFisheyeScale(
     val t = (distance / maxDist).coerceIn(0f, 1f)
     val eased = t * t * (3f - 2f * t)
     return maxScale - (maxScale - minScale) * eased
-}
-
-/** 圆形揭示：按「圆心+半径」裁剪内容（圆心/半径在绘制阶段读取，动画时不触发重组）。 */
-private fun Modifier.circleReveal(
-    center: () -> Offset,
-    radius: () -> Float,
-): Modifier = drawWithContent {
-    val r = radius()
-    if (r <= 0f) return@drawWithContent
-    val c = center()
-    val path = Path().apply {
-        addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r))
-    }
-    clipPath(path) { this@drawWithContent.drawContent() }
 }
 
 /** 空槽位占位：与应用图标位同尺寸、同圆形的淡色圆，保持对称感。 */
