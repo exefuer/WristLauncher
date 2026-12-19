@@ -139,53 +139,39 @@ fun NestAppList(
         }
     }
 
-    // 点击底部入口 → 完整应用列表：入口白色光环扩散 → 巢整体模糊淡出、完整列表模糊淡入
+    // 点击底部入口 → 完整应用列表：
+    // 1) 中心图标消失、四周图标向外辐射扩散淡出；2) 完整应用列表随后「冒」出来
     var fullList by remember { mutableStateOf(false) }
     var listTransitionActive by remember { mutableStateOf(false) }
-    val listProgress = remember { Animatable(0f) }
-    val ringProgress = remember { Animatable(0f) }
+    val disperseProgress = remember { Animatable(0f) }
+    val listAppear = remember { Animatable(0f) }
     val navScope = rememberCoroutineScope()
     val openFullList: () -> Unit = {
         if (!fullList && !listTransitionActive) {
             listTransitionActive = true
             navScope.launch {
-                // 1) 入口按钮白色光环向外扩散
-                ringProgress.animateTo(
+                // 1) 中心消失 + 四周辐射扩散
+                disperseProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
                 )
-                ringProgress.snapTo(0f)
-                // 2) 巢模糊淡出，完整列表模糊淡入（同时进行）
-                listProgress.animateTo(
+                // 2) 完整列表用一点回弹冒出来
+                listAppear.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+                    animationSpec = spring(
+                        dampingRatio = 0.62f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
                 )
                 fullList = true
                 listTransitionActive = false
-                listProgress.snapTo(0f)
+                disperseProgress.snapTo(0f)
+                listAppear.snapTo(0f)
             }
         }
     }
     val closeFullList: () -> Unit = {
-        if (fullList && !listTransitionActive) {
-            listTransitionActive = true
-            navScope.launch {
-                listProgress.snapTo(1f)
-                listProgress.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-                )
-                fullList = false
-                listTransitionActive = false
-                listProgress.snapTo(0f)
-            }
-        }
-    }
-    // 模糊分 4 档，避免逐帧重组整个列表
-    val blurSteps by remember {
-        androidx.compose.runtime.derivedStateOf {
-            (listProgress.value * 4f).coerceIn(0f, 4f).toInt()
-        }
+        if (fullList && !listTransitionActive) fullList = false
     }
 
     if (fullList || listTransitionActive) {
@@ -242,28 +228,9 @@ fun NestAppList(
 
     androidx.compose.runtime.key(resumeTick) {
     Box(modifier = modifier.fillMaxSize()) {
-        // 转场时垫一层纯黑，避免下层表盘从淡出的巢/淡入的列表后面透出来
-        if (listTransitionActive) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-        }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                // 转场时巢整体模糊淡出（t=0 时保持原样）
-                val t = listProgress.value.coerceIn(0f, 1f)
-                alpha = 1f - t
-                val s = 1f + 0.05f * t
-                scaleX = s
-                scaleY = s
-            }
-            .then(
-                if (blurSteps > 0) {
-                    Modifier.blur((blurSteps / 4f * 16f).dp)
-                } else {
-                    Modifier
-                },
-            )
             .requestFocusOnHierarchyActive()
             .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
     ) {
@@ -375,23 +342,26 @@ fun NestAppList(
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
                         )
+                        val dp = disperseProgress.value.coerceIn(0f, 1f)
                         if (index == 3) {
-                            // 中心图标：从 0 弹出（spring 带一点回弹）
+                            // 中心图标：从 0 弹出（spring 带一点回弹）；进列表时先消失
                             val pop = centerPop.value
-                            scaleX = fisheye * pop
-                            scaleY = fisheye * pop
-                            alpha = pop.coerceIn(0f, 1f)
+                            val gone = (dp / 0.55f).coerceIn(0f, 1f)
+                            scaleX = fisheye * pop * (1f - gone)
+                            scaleY = fisheye * pop * (1f - gone)
+                            alpha = pop.coerceIn(0f, 1f) * (1f - gone)
                         } else {
-                            // 四周图标：从屏幕外沿半径方向由外向内滑入
+                            // 四周图标：从屏幕外沿半径方向由外向内滑入；进列表时向外辐射扩散
                             val t = enterFade.value
                             val extra = sidePx * 0.35f * (1f - t)
+                            val explode = sidePx * 0.55f * dp
                             val unitX = slotOffsetPx.x / ringPx
                             val unitY = slotOffsetPx.y / ringPx
-                            translationX = unitX * extra
-                            translationY = unitY * extra
+                            translationX = unitX * (extra + explode)
+                            translationY = unitY * (extra + explode)
                             scaleX = fisheye
                             scaleY = fisheye
-                            alpha = t
+                            alpha = t * (1f - dp)
                         }
                     }
                 val app = pageApps.getOrNull(index)
@@ -425,47 +395,23 @@ fun NestAppList(
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
                         )
-                        // 入口在底部，属于「四周」：由下向外向内滑入
+                        // 入口在底部，属于「四周」：由下向外向内滑入；进列表时向外辐射扩散
                         val t = enterFade.value
+                        val dp = disperseProgress.value.coerceIn(0f, 1f)
                         val extra = sidePx * 0.35f * (1f - t)
-                        translationX = entryOffsetPx.x / ringPx * extra
-                        translationY = entryOffsetPx.y / ringPx * extra
+                        val explode = sidePx * 0.55f * dp
+                        translationX = entryOffsetPx.x / ringPx * (extra + explode)
+                        translationY = entryOffsetPx.y / ringPx * (extra + explode)
                         scaleX = fisheye
                         scaleY = fisheye
-                        alpha = t
+                        alpha = t * (1f - dp)
                     },
             )
         }
 
-        // 入口按钮被按下：白色光环向外扩散，衔接进入完整列表的转场
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = ringProgress.value
-            if (p > 0f) {
-                val widthPx = size.width
-                val heightPx = size.height
-                val iconSizePx = sidePx * 0.24f
-                val cx = (widthPx - iconSizePx) / 2f + iconSizePx / 2f + dragOffset.value.x
-                val cy = (heightPx - iconSizePx) / 2f + ringPx + iconSizePx / 2f + dragOffset.value.y
-                val entryScale = nestFisheyeScale(
-                    slotOffset = entryOffsetPx,
-                    dragOffset = dragOffset.value,
-                    maxDist = fisheyeMaxDist,
-                    maxScale = fisheyeMaxScale,
-                    minScale = fisheyeMinScale,
-                )
-                val startR = iconSizePx / 2f * entryScale
-                val r = startR * (1f + 1.8f * p)
-                drawCircle(
-                    color = Color.White.copy(alpha = (1f - p) * 0.85f),
-                    radius = r,
-                    center = Offset(cx, cy),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()),
-                )
-            }
-        }
     }
 
-        // 完整列表层：模糊淡入（t=1 时清晰）；关闭时反向淡出
+        // 完整列表层：四周图标散开后「冒」出来（缩放 + 淡入，带轻微回弹）
         if (listTransitionActive) {
             IconGridAppList(
                 apps = apps,
@@ -473,19 +419,12 @@ fun NestAppList(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val t = listProgress.value.coerceIn(0f, 1f)
+                        val t = listAppear.value.coerceIn(0f, 1f)
                         alpha = t
-                        val s = 0.95f + 0.05f * t
+                        val s = 0.45f + 0.55f * t
                         scaleX = s
                         scaleY = s
-                    }
-                    .then(
-                        if (blurSteps < 4) {
-                            Modifier.blur(((4 - blurSteps) / 4f * 16f).dp)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    },
                 onClose = { closeFullList() },
                 fisheyeStrengthPercent = 150,
                 fisheyeCenterScale = 1.18f,
