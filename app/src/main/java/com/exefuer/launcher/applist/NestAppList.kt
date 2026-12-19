@@ -39,12 +39,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +75,7 @@ import com.exefuer.launcher.data.AppEntry
 import com.exefuer.launcher.hex.IconGridAppList
 import com.exefuer.launcher.rememberResumeTick
 import kotlinx.coroutines.launch
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** 每页显示的应用数：6 个应用位（中心 1 + 外围 6 去掉底部入口）。 */
@@ -128,6 +134,25 @@ fun NestAppList(
                         stiffness = Spring.StiffnessLow,
                     ),
                 )
+            }
+        }
+    }
+
+    // 点击底部入口 → 完整应用列表：入口按钮放大变黑，里面揭示出应用列表
+    var openingFullList by remember { mutableStateOf(false) }
+    val revealProgress = remember { Animatable(0f) }
+    val revealScope = rememberCoroutineScope()
+    val openFullList: () -> Unit = {
+        if (!showFullList && !openingFullList) {
+            openingFullList = true
+            revealScope.launch {
+                revealProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                )
+                showFullList = true
+                openingFullList = false
+                revealProgress.snapTo(0f)
             }
         }
     }
@@ -328,7 +353,7 @@ fun NestAppList(
 
             // 底部居中的入口：进入完整应用列表
             NestEntryIcon(
-                onClick = { showFullList = true },
+                onClick = openFullList,
                 glyphSize = iconSize * 0.5f,
                 modifier = Modifier
                     .offset(
@@ -354,6 +379,64 @@ fun NestAppList(
                         alpha = t
                     },
             )
+        }
+
+        // 点击底部入口：按钮放大变黑，里面是完整应用列表（圆形揭示）
+        if (openingFullList) {
+            val widthPx = with(density) { maxWidth.toPx() }
+            val heightPx = with(density) { maxHeight.toPx() }
+            val iconSizePx = sidePx * 0.24f
+            val baseLeftPx = (widthPx - iconSizePx) / 2f
+            val baseTopPx = (heightPx - iconSizePx) / 2f
+            // 入口按钮的圆心（屏幕坐标）
+            val entryCenter = Offset(
+                x = baseLeftPx + iconSizePx / 2f + dragOffset.value.x,
+                y = baseTopPx + ringPx + iconSizePx / 2f + dragOffset.value.y,
+            )
+            val entryScale = nestFisheyeScale(
+                slotOffset = entryOffsetPx,
+                dragOffset = dragOffset.value,
+                maxDist = fisheyeMaxDist,
+                maxScale = fisheyeMaxScale,
+                minScale = fisheyeMinScale,
+            )
+            val startRadius = iconSizePx / 2f * entryScale
+            // 半径要能盖住屏幕最远的角
+            val maxRadius = maxOf(
+                hypot(entryCenter.x, entryCenter.y),
+                hypot(widthPx - entryCenter.x, entryCenter.y),
+                hypot(entryCenter.x, heightPx - entryCenter.y),
+                hypot(widthPx - entryCenter.x, heightPx - entryCenter.y),
+            ) + 8f
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .circleReveal(
+                        center = entryCenter,
+                        radius = {
+                            startRadius + (maxRadius - startRadius) * revealProgress.value
+                        },
+                    )
+                    .pointerInput(Unit) {
+                        // 揭示期间屏蔽点击，避免误触列表/下方图标
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    },
+            ) {
+                IconGridAppList(
+                    apps = apps,
+                    onOpen = onOpen,
+                    modifier = Modifier.fillMaxSize(),
+                    onClose = { showFullList = false },
+                    fisheyeStrengthPercent = 150,
+                    fisheyeCenterScale = 1.18f,
+                    cellSpacingFactor = 1.16f,
+                )
+            }
         }
     }
     }
@@ -637,6 +720,19 @@ private fun nestFisheyeScale(
     val t = (distance / maxDist).coerceIn(0f, 1f)
     val eased = t * t * (3f - 2f * t)
     return maxScale - (maxScale - minScale) * eased
+}
+
+/** 圆形揭示：按「圆心+半径」裁剪内容（半径在绘制阶段读取，动画时不触发重组）。 */
+private fun Modifier.circleReveal(
+    center: Offset,
+    radius: () -> Float,
+): Modifier = drawWithContent {
+    val r = radius()
+    if (r <= 0f) return@drawWithContent
+    val path = Path().apply {
+        addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
+    }
+    clipPath(path) { this@drawWithContent.drawContent() }
 }
 
 /** 空槽位占位：与应用图标位同尺寸、同圆形的淡色圆，保持对称感。 */
