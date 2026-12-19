@@ -2,9 +2,11 @@ package com.exefuer.launcher.applist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,6 +105,33 @@ fun NestAppList(
     var showFullList by remember { mutableStateOf(false) }
     var showEditMode by remember { mutableStateOf(false) }
 
+    // 进入巢的转场（两步同时进行）：
+    // 1) 表盘（背景）逐渐变黑；2) 中心图标冒出、四周图标由外向内滑入
+    val enterFade = remember { Animatable(0f) }
+    val centerPop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                enterFade.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 420,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
+            launch {
+                centerPop.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.55f,
+                        stiffness = Spring.StiffnessLow,
+                    ),
+                )
+            }
+        }
+    }
+
     // 编辑模式优先级最高
     if (showEditMode) {
         BackHandler { showEditMode = false }
@@ -154,10 +183,18 @@ fun NestAppList(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
             .requestFocusOnHierarchyActive()
             .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
     ) {
+        // 表盘逐渐变黑：黑色遮罩从透明渐变到不透明（透明时能看到后面的表盘）
+        // 注意顺序：graphicsLayer 必须在 background 之前，alpha 才会作用到背景本身
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = enterFade.value }
+                .background(Color.Black),
+        )
+
         val side = minOf(maxWidth, maxHeight)
         val iconSize = side * 0.24f
         val ring = side * 0.29f
@@ -250,15 +287,31 @@ fun NestAppList(
                     )
                     .size(iconSize)
                     .graphicsLayer {
-                        val scale = nestFisheyeScale(
+                        val fisheye = nestFisheyeScale(
                             slotOffset = slotOffsetPx,
                             dragOffset = dragOffset.value,
                             maxDist = fisheyeMaxDist,
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
                         )
-                        scaleX = scale
-                        scaleY = scale
+                        if (index == 3) {
+                            // 中心图标：从 0 弹出（spring 带一点回弹）
+                            val pop = centerPop.value
+                            scaleX = fisheye * pop
+                            scaleY = fisheye * pop
+                            alpha = pop.coerceIn(0f, 1f)
+                        } else {
+                            // 四周图标：从屏幕外沿半径方向由外向内滑入
+                            val t = enterFade.value
+                            val extra = sidePx * 0.35f * (1f - t)
+                            val unitX = slotOffsetPx.x / ringPx
+                            val unitY = slotOffsetPx.y / ringPx
+                            translationX = unitX * extra
+                            translationY = unitY * extra
+                            scaleX = fisheye
+                            scaleY = fisheye
+                            alpha = t
+                        }
                     }
                 val app = pageApps.getOrNull(index)
                 if (app != null) {
@@ -284,15 +337,21 @@ fun NestAppList(
                     )
                     .size(iconSize)
                     .graphicsLayer {
-                        val scale = nestFisheyeScale(
+                        val fisheye = nestFisheyeScale(
                             slotOffset = entryOffsetPx,
                             dragOffset = dragOffset.value,
                             maxDist = fisheyeMaxDist,
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
                         )
-                        scaleX = scale
-                        scaleY = scale
+                        // 入口在底部，属于「四周」：由下向外向内滑入
+                        val t = enterFade.value
+                        val extra = sidePx * 0.35f * (1f - t)
+                        translationX = entryOffsetPx.x / ringPx * extra
+                        translationY = entryOffsetPx.y / ringPx * extra
+                        scaleX = fisheye
+                        scaleY = fisheye
+                        alpha = t
                     },
             )
         }

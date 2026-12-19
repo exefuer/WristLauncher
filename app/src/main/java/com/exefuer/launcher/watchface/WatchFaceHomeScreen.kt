@@ -70,6 +70,8 @@ fun WatchFaceHomeScreen(
     openFacePickerRequest: Int = 0,
     /** 表盘是否处于前台；小组件页盖住它时传 false，暂停手势/表冠，避免抢事件。 */
     active: Boolean = true,
+    /** 巢转场期间即使 active=false 也保持表盘绘制，让转场表现为「表盘逐渐变黑」。 */
+    keepFaceDrawn: Boolean = false,
     /** 主页键触发的计数器；浮层打开时用它把浮层关掉。 */
     homeRequests: Int = 0,
     /** 浮层（控制中心/选择器/导入器）是否打开，给上层判断主页键要不要切页面。 */
@@ -118,7 +120,7 @@ fun WatchFaceHomeScreen(
     // 表盘真正"看得见"的条件：当前页面是表盘 **且** Activity 至少 RESUMED。
     // 熄屏时 Activity 会 STOPPED，这样表盘的帧循环也一起停掉，不会在息屏后空转。
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-    val faceVisible = active && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val faceVisible = (active || keepFaceDrawn) && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     // Watchmaker 表盘按分钟重新绑定一次，让日期/天气/电量类标签重算。
     // 非前台时不重绑：表盘被别的页面盖住，重绑只会白花一次整帧重建。

@@ -334,16 +334,30 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
 
     val drawerOpen = screen == LauncherScreen.APPS
     val widgetsOpen = screen == LauncherScreen.WIDGETS
+    val isNestStyle = viewStyle == AppListViewStyle.NEST
     val faceScale by animateFloatAsState(
-        targetValue = if (drawerOpen) 0.92f else 1f,
+        targetValue = if (drawerOpen && !isNestStyle) 0.92f else 1f,
         animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         label = "faceScale",
     )
     val faceAlpha by animateFloatAsState(
-        targetValue = if (drawerOpen) 0.22f else 1f,
+        targetValue = if (drawerOpen && !isNestStyle) 0.22f else 1f,
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "faceAlpha",
     )
+
+    // 「巢」的进入转场由巢自己完成（黑色遮罩逐渐盖住表盘）。
+    // 转场期间让表盘保持绘制，否则表盘会先消失、看不到「逐渐变黑」。
+    var nestFaceKeepAlive by remember { mutableStateOf(false) }
+    LaunchedEffect(screen, viewStyle) {
+        if (screen == LauncherScreen.APPS && viewStyle == AppListViewStyle.NEST) {
+            nestFaceKeepAlive = true
+            kotlinx.coroutines.delay(600)
+            nestFaceKeepAlive = false
+        } else if (screen != LauncherScreen.APPS) {
+            nestFaceKeepAlive = false
+        }
+    }
 
 
     // ---- 通知中心：跟手下拉抽屉 ----
@@ -432,6 +446,7 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     },
                     openFacePickerRequest = facePickerRequests.value,
                     active = screen == LauncherScreen.WATCH_FACE && faceActive && !notificationsOpen,
+                    keepFaceDrawn = nestFaceKeepAlive,
                     homeRequests = homeRequests.value,
                     onOverlayVisibilityChanged = { homeOverlayOpen = it },
                 )
@@ -455,17 +470,19 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         val style = viewStyle
         AnimatedVisibility(
             visible = drawerOpen,
-            enter = if (style != AppListViewStyle.LIST) {
-                scaleIn(
+            enter = when (style) {
+                // 巢自己处理转场（表盘渐黑 + 中心冒出/四周由外向内）：外层直接显示，
+                // 不要再叠加缩放/淡入，否则会盖掉它自己的动画
+                AppListViewStyle.NEST -> androidx.compose.animation.EnterTransition.None
+                AppListViewStyle.LIST -> slideInVertically(
+                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                    initialOffsetY = { fullHeight -> fullHeight },
+                ) + fadeIn(animationSpec = tween(durationMillis = 200))
+                else -> scaleIn(
                     animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
                     initialScale = 0.25f,
                     transformOrigin = TransformOrigin(0.5f, 0.5f),
                 ) + fadeIn(animationSpec = tween(durationMillis = 220))
-            } else {
-                slideInVertically(
-                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
-                    initialOffsetY = { fullHeight -> fullHeight },
-                ) + fadeIn(animationSpec = tween(durationMillis = 200))
             },
             exit = if (style != AppListViewStyle.LIST) {
                 scaleOut(
