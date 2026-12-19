@@ -9,8 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,9 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -137,32 +133,18 @@ fun NestAppList(
     // 巢主视图只显示前 6 个应用，不再翻页
     val pageApps = apps.take(APPS_PER_PAGE)
 
-    // 表冠：顺时针（正向）→ 进入完整应用列表；逆时针无操作。
-    // 必须挂这个行为把表冠事件吃掉，否则会穿透到后面的表盘 Pager（误开控制中心）
+    // 巢主界面既不滚动也不翻页：必须挂一个「吃掉表冠」的行为，
+    // 否则表冠增量会穿透到后面的表盘 Pager（顺时针会误开控制中心）
     val focusRequester = remember { FocusRequester() }
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val crownThreshold = with(LocalDensity.current) { 40.dp.toPx() }
-    val nestRotary = remember(crownThreshold, haptics) {
+    val swallowRotary = remember {
         object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
-            private var accumulated = 0f
-
             override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
                 timestampMillis: Long,
                 delta: Float,
                 inputDeviceId: Int,
                 orientation: androidx.compose.foundation.gestures.Orientation,
             ) {
-                accumulated += delta
-                if (kotlin.math.abs(accumulated) < crownThreshold) return
-                val clockwise = accumulated > 0f
-                accumulated = 0f
-                if (clockwise) {
-                    haptics.performHapticFeedback(
-                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                    )
-                    showFullList = true
-                }
-                // 逆时针：无操作，只吞掉事件
+                // 空实现：只吞掉事件，不做任何动作
             }
         }
     }
@@ -174,13 +156,24 @@ fun NestAppList(
             .fillMaxSize()
             .background(Color.Black)
             .requestFocusOnHierarchyActive()
-            .rotaryScrollable(behavior = nestRotary, focusRequester = focusRequester),
+            .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
     ) {
         val side = minOf(maxWidth, maxHeight)
-        val iconSize = side * 0.21f
+        val iconSize = side * 0.24f
         val ring = side * 0.29f
         val diagX = ring * 0.866f
         val diagY = ring * 0.5f
+
+        val density = LocalDensity.current
+        val sidePx = with(density) { side.toPx() }
+        val ringPx = sidePx * 0.29f
+        val diagXPx = ringPx * 0.866f
+        val diagYPx = ringPx * 0.5f
+
+        // 鱼眼：屏幕中心的图标最大（1.16x），向外圈逐渐缩小（0.86x）
+        val fisheyeMaxDist = ringPx * 1.2f
+        val fisheyeMaxScale = 1.16f
+        val fisheyeMinScale = 0.86f
 
         // 应用位（不含底部入口），顺序 = 视觉上的「从上到下、从左到右」
         val slotOffsets = listOf(
@@ -191,13 +184,22 @@ fun NestAppList(
             -diagX.value to diagY.value,  // 左下
             diagX.value to diagY.value,   // 右下
         )
+        // 槽位相对屏幕中心的偏移（px），用于计算每个图标的鱼眼缩放
+        val slotOffsetsPx = listOf(
+            Offset(0f, -ringPx),
+            Offset(-diagXPx, -diagYPx),
+            Offset(diagXPx, -diagYPx),
+            Offset.Zero,
+            Offset(-diagXPx, diagYPx),
+            Offset(diagXPx, diagYPx),
+        )
+        val entryOffsetPx = Offset(0f, ringPx)
 
         // 图标/槽位左上角基准（让图标中心正好落在屏幕中心）
         val baseLeft = (maxWidth - iconSize) / 2
         val baseTop = (maxHeight - iconSize) / 2
 
         // 整个六边形可以拖动，但限定在半径 maxDrag 内；松手后弹回中心
-        val density = LocalDensity.current
         val maxDrag = with(density) { (side * 0.12f).toPx() }
         val dragOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
         val scope = rememberCoroutineScope()
@@ -212,53 +214,22 @@ fun NestAppList(
                 )
             }
         }
-        // 拖六边形 + 上滑进入完整列表
-        val swipeThreshold = with(density) { 48.dp.toPx() }
-        val dragModifier = Modifier.pointerInput(maxDrag, swipeThreshold) {
-            awaitEachGesture {
-                val down = awaitFirstDown(
-                    requireUnconsumed = false,
-                    pass = PointerEventPass.Initial,
-                )
-                val touchSlop = viewConfiguration.touchSlop
-                var total = Offset.Zero
-                var dragging = false
-                var triggered = false
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    val delta = change.positionChange()
-                    total += delta
-                    if (!triggered) {
-                        if (!dragging && total.getDistance() > touchSlop) dragging = true
-                        if (dragging) {
-                            // 明显向上且超过阈值 → 进入完整应用列表
-                            if (total.y < -swipeThreshold &&
-                                kotlin.math.abs(total.y) > kotlin.math.abs(total.x)
-                            ) {
-                                triggered = true
-                                change.consume()
-                                scope.launch { dragOffset.snapTo(Offset.Zero) }
-                                showFullList = true
-                            } else {
-                                change.consume()
-                                val newOffset = dragOffset.value + delta
-                                val length = newOffset.getDistance()
-                                val clamped = if (length > maxDrag && length > 0f) {
-                                    newOffset * (maxDrag / length)
-                                } else {
-                                    newOffset
-                                }
-                                scope.launch { dragOffset.snapTo(clamped) }
-                            }
-                        }
+        val dragModifier = Modifier.pointerInput(maxDrag) {
+            detectDragGestures(
+                onDragEnd = { settleBack() },
+                onDragCancel = { settleBack() },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    val newOffset = dragOffset.value + dragAmount
+                    val length = newOffset.getDistance()
+                    val clamped = if (length > maxDrag && length > 0f) {
+                        newOffset * (maxDrag / length)
                     } else {
-                        change.consume()
+                        newOffset
                     }
-                }
-                if (!triggered) settleBack()
-            }
+                    scope.launch { dragOffset.snapTo(clamped) }
+                },
+            )
         }
 
         Box(
@@ -271,12 +242,24 @@ fun NestAppList(
                 .then(dragModifier),
         ) {
             slotOffsets.forEachIndexed { index, (dx, dy) ->
+                val slotOffsetPx = slotOffsetsPx[index]
                 val slotModifier = Modifier
                     .offset(
                         x = baseLeft + dx.dp,
                         y = baseTop + dy.dp,
                     )
                     .size(iconSize)
+                    .graphicsLayer {
+                        val scale = nestFisheyeScale(
+                            slotOffset = slotOffsetPx,
+                            dragOffset = dragOffset.value,
+                            maxDist = fisheyeMaxDist,
+                            maxScale = fisheyeMaxScale,
+                            minScale = fisheyeMinScale,
+                        )
+                        scaleX = scale
+                        scaleY = scale
+                    }
                 val app = pageApps.getOrNull(index)
                 if (app != null) {
                     NestAppIcon(
@@ -299,7 +282,18 @@ fun NestAppList(
                         x = baseLeft,
                         y = baseTop + ring,
                     )
-                    .size(iconSize),
+                    .size(iconSize)
+                    .graphicsLayer {
+                        val scale = nestFisheyeScale(
+                            slotOffset = entryOffsetPx,
+                            dragOffset = dragOffset.value,
+                            maxDist = fisheyeMaxDist,
+                            maxScale = fisheyeMaxScale,
+                            minScale = fisheyeMinScale,
+                        )
+                        scaleX = scale
+                        scaleY = scale
+                    },
             )
         }
     }
@@ -569,6 +563,21 @@ private fun NestAppIcon(
             )
         }
     }
+}
+
+/** 巢的鱼眼：按图标离屏幕中心的距离缩放（中心最大、向外平滑缩小，随拖动实时变化）。 */
+private fun nestFisheyeScale(
+    slotOffset: Offset,
+    dragOffset: Offset,
+    maxDist: Float,
+    maxScale: Float,
+    minScale: Float,
+): Float {
+    if (maxDist <= 0f) return maxScale
+    val distance = (slotOffset + dragOffset).getDistance()
+    val t = (distance / maxDist).coerceIn(0f, 1f)
+    val eased = t * t * (3f - 2f * t)
+    return maxScale - (maxScale - minScale) * eased
 }
 
 /** 空槽位占位：与应用图标位同尺寸、同圆形的淡色圆，保持对称感。 */
