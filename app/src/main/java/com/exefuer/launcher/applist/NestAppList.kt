@@ -2,6 +2,7 @@ package com.exefuer.launcher.applist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
@@ -150,19 +151,35 @@ fun NestAppList(
         if (!fullList && !listTransitionActive) {
             listTransitionActive = true
             navScope.launch {
-                // 1) 中心消失 + 四周辐射扩散
+                // 1) 先扩散到 65%：中心图标消失、四周图标加速向外（ease-in 像被弹开）
                 disperseProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
-                )
-                // 2) 完整列表用一点回弹冒出来
-                listAppear.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.62f,
-                        stiffness = Spring.StiffnessMediumLow,
+                    targetValue = 0.65f,
+                    animationSpec = tween(
+                        durationMillis = 240,
+                        easing = CubicBezierEasing(0.3f, 0f, 0.7f, 1f),
                     ),
                 )
+                // 2) 剩余扩散与完整列表「回弹冒出」同时进行，避免中间黑屏干等
+                kotlinx.coroutines.coroutineScope {
+                    launch {
+                        disperseProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f),
+                            ),
+                        )
+                    }
+                    launch {
+                        listAppear.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = 0.42f,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                    }
+                }
                 fullList = true
                 listTransitionActive = false
                 disperseProgress.snapTo(0f)
