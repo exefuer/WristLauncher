@@ -51,23 +51,26 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// 颜色取自已给示例图（表面容器深紫 #382C42、头像粉 #FF959E、次级文字 #CCC）
 private val DrawerBackground = Color.Black
-private val SurfaceContainer = Color(0xFF2E2E2F)
-private val OnSurface = Color(0xFFF2F2F2)
-private val OnSurfaceVariant = Color(0xFFB0B0B0)
-private val AvatarDim = Color(0xFFD98D86)
+private val SurfaceContainer = Color(0xFF382C42)
+private val OnSurface = Color.White
+private val OnSurfaceVariant = Color(0xFFCCCCCC)
+private val AvatarDim = Color(0xFFFF959E)
 
-// 对应导出代码里的 AppTypes（type_title_sml / type_body_med / type_title_med / type_body_lrg）
-private val LabelStyle = TextStyle(fontSize = 12.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
-private val TimeStyle = TextStyle(fontSize = 11.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
-private val TitleStyle = TextStyle(fontSize = 14.sp, lineHeight = 1.13.em, fontWeight = FontWeight.Medium)
-private val BodyStyle = TextStyle(fontSize = 12.sp, lineHeight = 1.13.em)
+// 代码里的 dp/sp 是按 190dp 设计稿给的；本机屏幕 240dp，
+// 统一按 240/190 ≈ 1.263 放大后才和示例图的比例一致。
+private val LabelStyle = TextStyle(fontSize = 15.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
+private val TimeStyle = TextStyle(fontSize = 14.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
+private val TitleStyle = TextStyle(fontSize = 18.sp, lineHeight = 1.13.em, fontWeight = FontWeight.Medium)
+private val BodyStyle = TextStyle(fontSize = 15.sp, lineHeight = 1.13.em)
 
 /**
  * 通知中心「下拉抽屉」：跟手，从屏幕顶部拉下来。
  * 由 MainActivity 控制 [progress]（0 = 收起，1 = 完全展开）。
  *
- * 顶部居中显示当前时间 + 「通知」；下面每条通知是一张 155×110dp、26dp 圆角的卡片：
+ * 顶部居中显示当前时间 + 「通知」；下面每条通知是一张 196×139dp、33dp 圆角的卡片
+ * （Card 代码的 155×110 是按 190dp 设计稿给的，这里按 240dp 屏 ×240/190 等比放大）：
  * 头像字母圆 + 应用名 + 相对时间（XXm），然后是标题、正文（按给出的 Card 代码还原）。
  */
 @Composable
@@ -116,24 +119,26 @@ fun NotificationDrawer(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             // 顶部当前时间，如 9:30
             Text(
                 text = remember(nowMillis / 60_000L) {
                     SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(nowMillis))
                 },
                 color = Color.White.copy(alpha = 0.88f),
-                fontSize = 18.sp,
+                fontSize = 20.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.Medium,
             )
             // 标题「通知」
             Text(
                 text = "通知",
                 color = Color.White,
-                fontSize = 24.sp,
+                fontSize = 26.sp,
+                lineHeight = 28.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
 
             if (entries.isEmpty()) {
                 Box(
@@ -158,7 +163,7 @@ fun NotificationDrawer(
                                 behavior = RotaryScrollableDefaults.behavior(listState),
                                 focusRequester = focusRequester,
                             ),
-                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 22.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -218,7 +223,7 @@ fun NotificationDrawer(
     }
 }
 
-/** 155×110dp 通知卡片（按给出的 Card 代码还原）。 */
+/** 196×139dp 通知卡片（Card 代码按 240dp 屏等比放大后的尺寸）。 */
 @Composable
 private fun NotificationCard(
     entry: NotificationEntry,
@@ -233,24 +238,24 @@ private fun NotificationCard(
     val body = if (entry.title.isBlank()) "" else entry.text.trim()
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
         modifier = Modifier
-            .requiredWidth(width = 155.dp)
-            .requiredHeight(height = 110.dp)
-            .clip(shape = RoundedCornerShape(26.dp))
+            .requiredWidth(width = 196.dp)
+            .requiredHeight(height = 139.dp)
+            .clip(shape = RoundedCornerShape(33.dp))
             .background(color = SurfaceContainer)
             .clickable(onClick = onClick)
-            .padding(all = 12.dp),
+            .padding(all = 15.dp),
     ) {
         // 头：字母头像圆 + 应用名称 + 时间
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
             AvatarMonogram(letter = label.trim().take(1).ifBlank { "A" })
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
@@ -266,7 +271,7 @@ private fun NotificationCard(
                 )
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -281,12 +286,12 @@ private fun NotificationCard(
 
         // 标题 + 正文
         Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top),
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Top),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (title.isNotEmpty()) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -301,7 +306,7 @@ private fun NotificationCard(
             }
             if (body.isNotEmpty()) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -323,7 +328,7 @@ private fun NotificationCard(
 private fun AvatarMonogram(letter: String) {
     Box(
         modifier = Modifier
-            .size(18.dp)
+            .size(23.dp)
             .clip(RoundedCornerShape(200.dp))
             .background(AvatarDim),
         contentAlignment = Alignment.Center,
@@ -333,7 +338,7 @@ private fun AvatarMonogram(letter: String) {
             color = Color.White,
             textAlign = TextAlign.Center,
             lineHeight = 1.5.em,
-            style = TextStyle(fontSize = 11.sp, letterSpacing = 0.1.sp),
+            style = TextStyle(fontSize = 16.sp, letterSpacing = 0.1.sp),
             modifier = Modifier.wrapContentHeight(align = Alignment.CenterVertically),
         )
     }
