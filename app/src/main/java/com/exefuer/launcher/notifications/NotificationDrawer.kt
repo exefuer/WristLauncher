@@ -14,20 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,43 +31,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// 颜色取自已给示例图（表面容器深紫 #382C42、头像粉 #FF959E、次级文字 #CCC）
-private val DrawerBackground = Color.Black
-private val SurfaceContainer = Color(0xFF382C42)
-private val OnSurface = Color.White
-private val OnSurfaceVariant = Color(0xFFCCCCCC)
-private val AvatarDim = Color(0xFFFF959E)
-
-// 代码里的 dp/sp 是按 190dp 设计稿给的；本机屏幕 240dp，
-// 统一按 240/190 ≈ 1.263 放大后才和示例图的比例一致。
-private val LabelStyle = TextStyle(fontSize = 15.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
-private val TimeStyle = TextStyle(fontSize = 14.sp, lineHeight = 1.14.em, fontWeight = FontWeight.Medium)
-private val TitleStyle = TextStyle(fontSize = 18.sp, lineHeight = 1.13.em, fontWeight = FontWeight.Medium)
-private val BodyStyle = TextStyle(fontSize = 15.sp, lineHeight = 1.13.em)
+private val CardBackground = Color(0xFF383043)
+private val TimeTextColor = Color(0xFFE6E1E5)
+private val VariantTextColor = Color(0xFFCAC4D0)
+private val AvatarBackground = Color(0xFFF2A0A0)
+private val AvatarTextColor = Color(0xFF4A2A2A)
+private val CardShape = RoundedCornerShape(26.dp)
 
 /**
  * 通知中心「下拉抽屉」：跟手，从屏幕顶部拉下来。
  * 由 MainActivity 控制 [progress]（0 = 收起，1 = 完全展开）。
  *
- * 顶部居中显示当前时间 + 「通知」；下面每条通知是一张 196×139dp、33dp 圆角的卡片
- * （Card 代码的 155×110 是按 190dp 设计稿给的，这里按 240dp 屏 ×240/190 等比放大）：
- * 头像字母圆 + 应用名 + 相对时间（XXm），然后是标题、正文（按给出的 Card 代码还原）。
+ * 列表按参考的 WearGun 列表写法：
+ * - AppScaffold + ScreenScaffold(scrollState = listState)，TransformingLazyColumn(state = listState,
+ *   contentPadding = 脚手架给的 contentPadding)；
+ * - 每张卡片 `Modifier.transformedHeight(this, transformationSpec)` + `SurfaceTransformation(transformationSpec)`，
+ *   滚动时由 Wear 的 TransformationSpec 自动做缩放/变淡；
+ * - 顶部叠放当前时间（20sp）+「通知」（18sp Bold）；右侧滚动指示条由 ScreenScaffold 自带。
  */
 @Composable
 fun NotificationDrawer(
@@ -80,13 +76,15 @@ fun NotificationDrawer(
     modifier: Modifier = Modifier,
 ) {
     val entries = NotificationStore.entries
-    val listState = rememberLazyListState()
+    val listState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
 
-    // 顶部时钟与卡片的「XXm」相对时间（每 30 秒刷新一次）
-    val nowMillis by produceState(System.currentTimeMillis()) {
+    // 「XXm」相对时间（每 30 秒刷新一次）
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L)
-            value = System.currentTimeMillis()
+            nowMillis = System.currentTimeMillis()
         }
     }
 
@@ -113,61 +111,40 @@ fun NotificationDrawer(
                 // 从顶部滑下来：progress=0 时整块在屏幕上方之外
                 translationY = -(1f - progress) * size.height
             }
-            .background(DrawerBackground),
+            .background(Color.Black),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(4.dp))
-            // 顶部当前时间，如 9:30
-            Text(
-                text = remember(nowMillis / 60_000L) {
-                    SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(nowMillis))
-                },
-                color = Color.White.copy(alpha = 0.88f),
-                fontSize = 20.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            // 标题「通知」
-            Text(
-                text = "通知",
-                color = Color.White,
-                fontSize = 26.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-
-            if (entries.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "暂无通知",
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 13.sp,
-                    )
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-                    LazyColumn(
+        if (entries.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "暂无通知",
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 13.sp,
+                )
+            }
+        } else {
+            AppScaffold(
+                // 顶部时间用我们自己的叠放标题（与示例一致），关掉 AppScaffold 自带的 TimeText
+                timeText = {},
+                containerColor = Color.Black,
+            ) {
+                ScreenScaffold(
+                    scrollState = listState,
+                    contentPadding = PaddingValues(top = 64.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
+                ) { contentPadding ->
+                    // 1. 列表：TransformingLazyColumn（参考 WearGun 列表）
+                    TransformingLazyColumn(
                         state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .requestFocusOnHierarchyActive()
-                            .rotaryScrollable(
-                                behavior = RotaryScrollableDefaults.behavior(listState),
-                                focusRequester = focusRequester,
-                            ),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        items(entries, key = { it.key }) { entry ->
+                        items(
+                            items = entries,
+                            key = { it.key },
+                        ) { entry ->
                             NotificationCard(
                                 entry = entry,
                                 nowMillis = nowMillis,
@@ -175,10 +152,12 @@ fun NotificationDrawer(
                                     runCatching { entry.pendingIntent?.send() }
                                     onClose()
                                 },
+                                transformation = SurfaceTransformation(transformationSpec),
+                                modifier = Modifier.transformedHeight(this, transformationSpec),
                             )
                         }
                         item {
-                            // 保留「清除全部」功能，放在列表末尾（不占顶部标题区域）
+                            // 保留「清除全部」功能，放在列表末尾
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -202,19 +181,27 @@ fun NotificationDrawer(
                         }
                     }
 
-                    // 右侧滚动指示条（列表可滚动时显示）
-                    val canScroll by remember {
-                        derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
-                    }
-                    if (canScroll) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 5.dp)
-                                .width(4.dp)
-                                .height(26.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.55f)),
+                    // 2. 顶部叠放：时间 + 「通知」
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = remember(nowMillis / 60_000L) {
+                                SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(nowMillis))
+                            },
+                            color = TimeTextColor,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "通知",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
@@ -223,124 +210,94 @@ fun NotificationDrawer(
     }
 }
 
-/** 196×139dp 通知卡片（Card 代码按 240dp 屏等比放大后的尺寸）。 */
 @Composable
 private fun NotificationCard(
     entry: NotificationEntry,
     nowMillis: Long,
     onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
 ) {
-    val label = entry.appLabel.trim()
-    val time = remember(entry.postedAt, nowMillis / 60_000L) {
-        relativeTime(entry.postedAt, nowMillis)
-    }
+    val appName = entry.appLabel.trim()
+    val appInitial = appName.take(1).ifBlank { "A" }
     val title = entry.title.ifBlank { entry.text }.trim()
-    val body = if (entry.title.isBlank()) "" else entry.text.trim()
+    val content = if (entry.title.isBlank()) "" else entry.text.trim()
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
-        modifier = Modifier
-            .requiredWidth(width = 196.dp)
-            .requiredHeight(height = 139.dp)
-            .clip(shape = RoundedCornerShape(33.dp))
-            .background(color = SurfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(all = 15.dp),
+    // 用 Wear 的 Card，透传 SurfaceTransformation，让容器与内容都参与滚动形变
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = CardBackground, contentColor = Color.White),
+        contentPadding = PaddingValues(0.dp),
+        transformation = transformation,
     ) {
-        // 头：字母头像圆 + 应用名称 + 时间
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            AvatarMonogram(letter = label.trim().take(1).ifBlank { "A" })
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
             ) {
+                // A 圆形图标
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(AvatarBackground),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = appInitial,
+                        color = AvatarTextColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
                 Text(
-                    text = label,
-                    color = OnSurface,
-                    style = LabelStyle,
+                    text = appName,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically),
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+
                 Text(
-                    text = time,
-                    color = OnSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    style = TimeStyle,
-                    modifier = Modifier.wrapContentHeight(align = Alignment.CenterVertically),
+                    text = relativeTime(entry.postedAt, nowMillis),
+                    color = VariantTextColor,
+                    fontSize = 13.sp,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (content.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = content,
+                    color = VariantTextColor,
+                    fontSize = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-
-        // 标题 + 正文
-        Column(
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Top),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (title.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = title,
-                        color = OnSurface,
-                        style = TitleStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            if (body.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = body,
-                        color = OnSurfaceVariant,
-                        style = BodyStyle,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 18dp 字母头像圆（对应 AvatarMonogram）。 */
-@Composable
-private fun AvatarMonogram(letter: String) {
-    Box(
-        modifier = Modifier
-            .size(23.dp)
-            .clip(RoundedCornerShape(200.dp))
-            .background(AvatarDim),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = letter,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            lineHeight = 1.5.em,
-            style = TextStyle(fontSize = 16.sp, letterSpacing = 0.1.sp),
-            modifier = Modifier.wrapContentHeight(align = Alignment.CenterVertically),
-        )
     }
 }
 
