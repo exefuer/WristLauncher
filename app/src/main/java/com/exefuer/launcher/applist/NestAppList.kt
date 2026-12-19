@@ -401,18 +401,20 @@ fun NestAppList(
                 minScale = fisheyeMinScale,
             )
             val startRadius = iconSizePx / 2f * entryScale
-            // 半径要能盖住屏幕最远的角
-            val maxRadius = maxOf(
-                hypot(entryCenter.x, entryCenter.y),
-                hypot(widthPx - entryCenter.x, entryCenter.y),
-                hypot(entryCenter.x, heightPx - entryCenter.y),
-                hypot(widthPx - entryCenter.x, heightPx - entryCenter.y),
-            ) + 8f
+            // 一边放大一边往屏幕中心移动；终点圆心在屏幕中心，半径盖住整个屏幕
+            val screenCenter = Offset(widthPx / 2f, heightPx / 2f)
+            val maxRadius = hypot(widthPx / 2f, heightPx / 2f) + 8f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .circleReveal(
-                        center = entryCenter,
+                        center = {
+                            val t = revealProgress.value
+                            Offset(
+                                x = entryCenter.x + (screenCenter.x - entryCenter.x) * t,
+                                y = entryCenter.y + (screenCenter.y - entryCenter.y) * t,
+                            )
+                        },
                         radius = {
                             startRadius + (maxRadius - startRadius) * revealProgress.value
                         },
@@ -722,15 +724,16 @@ private fun nestFisheyeScale(
     return maxScale - (maxScale - minScale) * eased
 }
 
-/** 圆形揭示：按「圆心+半径」裁剪内容（半径在绘制阶段读取，动画时不触发重组）。 */
+/** 圆形揭示：按「圆心+半径」裁剪内容（圆心/半径在绘制阶段读取，动画时不触发重组）。 */
 private fun Modifier.circleReveal(
-    center: Offset,
+    center: () -> Offset,
     radius: () -> Float,
 ): Modifier = drawWithContent {
     val r = radius()
     if (r <= 0f) return@drawWithContent
+    val c = center()
     val path = Path().apply {
-        addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
+        addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r))
     }
     clipPath(path) { this@drawWithContent.drawContent() }
 }
