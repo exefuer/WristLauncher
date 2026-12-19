@@ -13,12 +13,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Icon
@@ -83,17 +86,27 @@ fun ControlCenterDrawer(
                 onClose()
             },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 12.dp, bottom = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // 顶部电量胶囊：28 × 15 dp，白底黑字；下边距与圆形按钮间距一致（2dp）
-            BatteryPill(percent = ControlCenterState.batteryPercent)
-            Spacer(Modifier.height(2.dp))
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val side = minOf(maxWidth, maxHeight)
+            // 按钮随圆屏略微缩放（240dp 屏约 58.8dp，233dp 屏约 57.1dp），保证圆屏边缘不裁切
+            val buttonSize = minOf(60.dp, side * 0.245f)
+            val gap = 2.dp
+            val gridHeight = buttonSize * 3 + gap * 2
+            val gridTop = (maxHeight - gridHeight) / 2
 
+            // 顶部电量胶囊：在网格正上方，间距与圆形按钮间距一致（2dp）；
+            // 网格本身在圆屏里居中（不被胶囊往下顶），避免底部被圆屏裁切
+            BatteryPill(
+                percent = ControlCenterState.batteryPercent,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = gridTop - gap - 15.dp),
+            )
+
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             // 开关网格：3 个一行、60dp 圆、2dp 间距
             ToggleRow(
                 listOf(
@@ -122,6 +135,7 @@ fun ControlCenterDrawer(
                         )
                     },
                 ),
+                buttonSize = buttonSize,
             )
             Spacer(Modifier.height(2.dp))
             ToggleRow(
@@ -132,6 +146,7 @@ fun ControlCenterDrawer(
                         Toast.makeText(context, "手电筒暂未实现", Toast.LENGTH_SHORT).show()
                     },
                 ),
+                buttonSize = buttonSize,
             )
             Spacer(Modifier.height(2.dp))
             ToggleRow(
@@ -153,7 +168,9 @@ fun ControlCenterDrawer(
                     },
                     ToggleSpec(R.drawable.ic_widget_face, "回到表盘") { onClose() },
                 ),
+                buttonSize = buttonSize,
             )
+            }
         }
     }
 }
@@ -167,27 +184,27 @@ private data class ToggleSpec(
 )
 
 @Composable
-private fun ToggleRow(toggles: List<ToggleSpec>) {
+private fun ToggleRow(toggles: List<ToggleSpec>, buttonSize: Dp) {
     // 不做边缘缩放：所有开关一样大
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Top,
     ) {
         toggles.forEach { spec ->
-            ToggleButton(spec = spec)
+            ToggleButton(spec = spec, buttonSize = buttonSize)
         }
     }
 }
 
 @Composable
-private fun ToggleButton(spec: ToggleSpec) {
+private fun ToggleButton(spec: ToggleSpec, buttonSize: Dp) {
     Column(
-        modifier = Modifier.width(60.dp),
+        modifier = Modifier.width(buttonSize),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
+                .size(buttonSize)
                 .clip(CircleShape)
                 .background(if (spec.active) AccentOn else ToggleOff)
                 .border(
@@ -219,9 +236,9 @@ private fun ToggleButton(spec: ToggleSpec) {
 
 /** 顶部电量胶囊：28 × 15 dp，白底黑字。 */
 @Composable
-private fun BatteryPill(percent: Int) {
+private fun BatteryPill(percent: Int, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(width = 28.dp, height = 15.dp)
             .clip(RoundedCornerShape(50))
             .background(Color.White),
