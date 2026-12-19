@@ -55,7 +55,7 @@ private val IconWhite = Color(0xFFFAFAFA)
  * 控制中心（对照 xmw5ui.html「控制中心」一节）：
  * - 透明窗口 + 系统窗口背后模糊（见 ControlCenterActivity），不加压暗层；
  * - 开关 60dp 圆、每行 3 个、间距 2dp；关 = 黑 55%，开 = #277AF7 55%；
- * - 不做边缘缩放；底部按钮平时为「编辑」，进入编辑模式后显示开关名称并变为「完成」。
+ * - 不做边缘缩放；不显示顶部状态栏和底部按钮，仅保留开关网格。
  */
 @Composable
 fun ControlCenterDrawer(
@@ -63,7 +63,6 @@ fun ControlCenterDrawer(
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var editMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         ControlCenterState.refresh(context)
@@ -89,33 +88,9 @@ fun ControlCenterDrawer(
                 .fillMaxSize()
                 .padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            // 状态栏：距顶 12dp，高 30dp；电量块 28×15，蓝牙在半透明白色小方块里
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp)
-                    .padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(Modifier.weight(1f))
-                BluetoothChip()
-                Spacer(Modifier.width(8.dp))
-                BatteryPill(percent = ControlCenterState.batteryPercent)
-                Spacer(Modifier.weight(1f))
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // 开关列表：区域可滚动，底部「编辑」胶囊固定可见
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-            // 开关网格：3 个一行、60dp 圆、2dp 间距
+            // 开关网格：3 个一行、60dp 圆、2dp 间距（不显示顶部状态栏与底部按钮）
             ToggleRow(
                 listOf(
                     ToggleSpec(R.drawable.ic_data, "移动网络") {
@@ -143,7 +118,6 @@ fun ControlCenterDrawer(
                         )
                     },
                 ),
-                editMode = editMode,
             )
             Spacer(Modifier.height(2.dp))
             ToggleRow(
@@ -154,7 +128,6 @@ fun ControlCenterDrawer(
                         Toast.makeText(context, "手电筒暂未实现", Toast.LENGTH_SHORT).show()
                     },
                 ),
-                editMode = editMode,
             )
             Spacer(Modifier.height(2.dp))
             ToggleRow(
@@ -170,26 +143,7 @@ fun ControlCenterDrawer(
                     },
                     ToggleSpec(R.drawable.ic_widget_face, "回到表盘") { onClose() },
                 ),
-                editMode = editMode,
             )
-            }
-
-            // 底部胶囊：平时为「编辑」，编辑模式下为「完成」
-            Box(
-                modifier = Modifier
-                    .size(width = 80.dp, height = 33.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .clickable { editMode = !editMode },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (editMode) "完成" else "编辑",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
         }
     }
 }
@@ -203,20 +157,20 @@ private data class ToggleSpec(
 )
 
 @Composable
-private fun ToggleRow(toggles: List<ToggleSpec>, editMode: Boolean) {
+private fun ToggleRow(toggles: List<ToggleSpec>) {
     // 不做边缘缩放：所有开关一样大
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Top,
     ) {
         toggles.forEach { spec ->
-            ToggleButton(spec = spec, editMode = editMode)
+            ToggleButton(spec = spec)
         }
     }
 }
 
 @Composable
-private fun ToggleButton(spec: ToggleSpec, editMode: Boolean) {
+private fun ToggleButton(spec: ToggleSpec) {
     Column(
         modifier = Modifier.width(60.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -250,53 +204,6 @@ private fun ToggleButton(spec: ToggleSpec, editMode: Boolean) {
                 )
             }
         }
-        if (editMode) {
-            Text(
-                text = spec.label,
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 12.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-    }
-}
-
-/** 电量块：28 × 15 dp 白色圆角块，数字写在块内。 */
-@Composable
-private fun BatteryPill(percent: Int) {
-    Box(
-        modifier = Modifier
-            .size(width = 28.dp, height = 15.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color.White),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = if (percent in 0..100) "$percent" else "--",
-            color = Color.Black,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
-/** 蓝牙图标：半透明白色小方块。 */
-@Composable
-private fun BluetoothChip() {
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(Color.White.copy(alpha = 0.22f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_airplanemode),
-            contentDescription = "蓝牙",
-            tint = Color.White.copy(alpha = 0.9f),
-            modifier = Modifier.size(12.dp),
-        )
     }
 }
 
