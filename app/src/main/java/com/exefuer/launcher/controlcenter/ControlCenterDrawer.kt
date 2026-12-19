@@ -90,7 +90,11 @@ fun ControlCenterDrawer(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // 开关网格：3 个一行、60dp 圆、2dp 间距（不显示顶部状态栏与底部按钮）
+            // 顶部电量胶囊：28 × 15 dp，白底黑字
+            BatteryPill(percent = ControlCenterState.batteryPercent)
+            Spacer(Modifier.height(12.dp))
+
+            // 开关网格：3 个一行、60dp 圆、2dp 间距
             ToggleRow(
                 listOf(
                     ToggleSpec(R.drawable.ic_data, "移动网络") {
@@ -132,7 +136,13 @@ fun ControlCenterDrawer(
             Spacer(Modifier.height(2.dp))
             ToggleRow(
                 listOf(
-                    ToggleSpec(R.drawable.ic_battery, "电量", label2 = "${ControlCenterState.batteryPercent}%") {},
+                    // 原电量按钮改用显示是否静音：静音（蓝）/ 响铃
+                    ToggleSpec(
+                        R.drawable.ic_volume_off,
+                        "静音",
+                        active = ControlCenterState.silentOn,
+                        label2 = if (ControlCenterState.silentOn) "静音" else "响铃",
+                    ) {},
                     ToggleSpec(R.drawable.ic_settings, "设置") {
                         runCatching {
                             context.startActivity(
@@ -204,6 +214,25 @@ private fun ToggleButton(spec: ToggleSpec) {
                 )
             }
         }
+    }
+}
+
+/** 顶部电量胶囊：28 × 15 dp，白底黑字。 */
+@Composable
+private fun BatteryPill(percent: Int) {
+    Box(
+        modifier = Modifier
+            .size(width = 28.dp, height = 15.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (percent in 0..100) "$percent" else "--",
+            color = Color.Black,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
