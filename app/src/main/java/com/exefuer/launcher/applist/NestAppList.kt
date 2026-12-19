@@ -9,6 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +45,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -133,18 +137,32 @@ fun NestAppList(
     // 巢主视图只显示前 6 个应用，不再翻页
     val pageApps = apps.take(APPS_PER_PAGE)
 
-    // 巢主界面既不滚动也不翻页：必须挂一个「吃掉表冠」的行为，
-    // 否则表冠增量会穿透到后面的表盘 Pager（顺时针会误开控制中心）
+    // 表冠：顺时针（正向）→ 进入完整应用列表；逆时针无操作。
+    // 必须挂这个行为把表冠事件吃掉，否则会穿透到后面的表盘 Pager（误开控制中心）
     val focusRequester = remember { FocusRequester() }
-    val swallowRotary = remember {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val crownThreshold = with(LocalDensity.current) { 40.dp.toPx() }
+    val nestRotary = remember(crownThreshold, haptics) {
         object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
+            private var accumulated = 0f
+
             override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
                 timestampMillis: Long,
                 delta: Float,
                 inputDeviceId: Int,
                 orientation: androidx.compose.foundation.gestures.Orientation,
             ) {
-                // 空实现：只吞掉事件，不做任何动作
+                accumulated += delta
+                if (kotlin.math.abs(accumulated) < crownThreshold) return
+                val clockwise = accumulated > 0f
+                accumulated = 0f
+                if (clockwise) {
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                    showFullList = true
+                }
+                // 逆时针：无操作，只吞掉事件
             }
         }
     }
@@ -156,7 +174,7 @@ fun NestAppList(
             .fillMaxSize()
             .background(Color.Black)
             .requestFocusOnHierarchyActive()
-            .rotaryScrollable(behavior = swallowRotary, focusRequester = focusRequester),
+            .rotaryScrollable(behavior = nestRotary, focusRequester = focusRequester),
     ) {
         val side = minOf(maxWidth, maxHeight)
         val iconSize = side * 0.21f
@@ -194,22 +212,53 @@ fun NestAppList(
                 )
             }
         }
-        val dragModifier = Modifier.pointerInput(maxDrag) {
-            detectDragGestures(
-                onDragEnd = { settleBack() },
-                onDragCancel = { settleBack() },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    val newOffset = dragOffset.value + dragAmount
-                    val length = newOffset.getDistance()
-                    val clamped = if (length > maxDrag && length > 0f) {
-                        newOffset * (maxDrag / length)
+        // 拖六边形 + 上滑进入完整列表
+        val swipeThreshold = with(density) { 48.dp.toPx() }
+        val dragModifier = Modifier.pointerInput(maxDrag, swipeThreshold) {
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial,
+                )
+                val touchSlop = viewConfiguration.touchSlop
+                var total = Offset.Zero
+                var dragging = false
+                var triggered = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    val delta = change.positionChange()
+                    total += delta
+                    if (!triggered) {
+                        if (!dragging && total.getDistance() > touchSlop) dragging = true
+                        if (dragging) {
+                            // 明显向上且超过阈值 → 进入完整应用列表
+                            if (total.y < -swipeThreshold &&
+                                kotlin.math.abs(total.y) > kotlin.math.abs(total.x)
+                            ) {
+                                triggered = true
+                                change.consume()
+                                scope.launch { dragOffset.snapTo(Offset.Zero) }
+                                showFullList = true
+                            } else {
+                                change.consume()
+                                val newOffset = dragOffset.value + delta
+                                val length = newOffset.getDistance()
+                                val clamped = if (length > maxDrag && length > 0f) {
+                                    newOffset * (maxDrag / length)
+                                } else {
+                                    newOffset
+                                }
+                                scope.launch { dragOffset.snapTo(clamped) }
+                            }
+                        }
                     } else {
-                        newOffset
+                        change.consume()
                     }
-                    scope.launch { dragOffset.snapTo(clamped) }
-                },
-            )
+                }
+                if (!triggered) settleBack()
+            }
         }
 
         Box(
