@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +55,7 @@ private val IconWhite = Color(0xFFFAFAFA)
  * 控制中心（对照 xmw5ui.html「控制中心」一节）：
  * - 透明窗口 + 系统窗口背后模糊（见 ControlCenterActivity），不加压暗层；
  * - 开关 60dp 圆、每行 3 个、间距 2dp；关 = 黑 55%，开 = #277AF7 55%；
- * - 设备卡高 64dp、黑 40%、圆角 20dp；
- * - 靠近上下边缘的开关缩小变淡，最小 0.333。
+ * - 不做边缘缩放；底部按钮平时为「编辑」，进入编辑模式后显示开关名称并变为「完成」。
  */
 @Composable
 fun ControlCenterDrawer(
@@ -62,6 +63,7 @@ fun ControlCenterDrawer(
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var editMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         ControlCenterState.refresh(context)
@@ -85,8 +87,6 @@ fun ControlCenterDrawer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // 240dp 高的圆屏放不下「状态栏 + 3×60dp 开关」，允许上下滚动
-                .verticalScroll(rememberScrollState())
                 .padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -107,6 +107,14 @@ fun ControlCenterDrawer(
 
             Spacer(Modifier.height(10.dp))
 
+            // 开关列表：区域可滚动，底部「编辑」胶囊固定可见
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             // 开关网格：3 个一行、60dp 圆、2dp 间距
             ToggleRow(
                 listOf(
@@ -135,8 +143,9 @@ fun ControlCenterDrawer(
                         )
                     },
                 ),
-                middle = false,
+                editMode = editMode,
             )
+            Spacer(Modifier.height(2.dp))
             ToggleRow(
                 listOf(
                     ToggleSpec(R.drawable.ic_nightlight, "勿扰", active = ControlCenterState.dndOn) {},
@@ -145,8 +154,9 @@ fun ControlCenterDrawer(
                         Toast.makeText(context, "手电筒暂未实现", Toast.LENGTH_SHORT).show()
                     },
                 ),
-                middle = true,
+                editMode = editMode,
             )
+            Spacer(Modifier.height(2.dp))
             ToggleRow(
                 listOf(
                     ToggleSpec(R.drawable.ic_battery, "电量", label2 = "${ControlCenterState.batteryPercent}%") {},
@@ -160,22 +170,21 @@ fun ControlCenterDrawer(
                     },
                     ToggleSpec(R.drawable.ic_widget_face, "回到表盘") { onClose() },
                 ),
-                middle = false,
+                editMode = editMode,
             )
+            }
 
-            Spacer(Modifier.weight(1f))
-
-            // 底部「完成」胶囊：80×33，白 18%
+            // 底部胶囊：平时为「编辑」，编辑模式下为「完成」
             Box(
                 modifier = Modifier
                     .size(width = 80.dp, height = 33.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.18f))
-                    .clickable(onClick = onClose),
+                    .clickable { editMode = !editMode },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "完成",
+                    text = if (editMode) "完成" else "编辑",
                     color = Color.White.copy(alpha = 0.9f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -194,51 +203,60 @@ private data class ToggleSpec(
 )
 
 @Composable
-private fun ToggleRow(toggles: List<ToggleSpec>, middle: Boolean) {
-    // 靠近上下边缘的一行缩小、变淡（最小 0.333）
-    val scale = if (middle) 1f else 0.72f
+private fun ToggleRow(toggles: List<ToggleSpec>, editMode: Boolean) {
+    // 不做边缘缩放：所有开关一样大
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            alpha = if (middle) 1f else 0.7f
-        },
+        verticalAlignment = Alignment.Top,
     ) {
         toggles.forEach { spec ->
-            ToggleButton(spec = spec)
+            ToggleButton(spec = spec, editMode = editMode)
         }
     }
 }
 
 @Composable
-private fun ToggleButton(spec: ToggleSpec) {
-    Box(
-        modifier = Modifier
-            .size(60.dp)
-            .clip(CircleShape)
-            .background(if (spec.active) AccentOn else ToggleOff)
-            .border(
-                width = 0.5.dp,
-                color = Color.White.copy(alpha = 0.10f),
-                shape = CircleShape,
-            )
-            .clickable(onClick = spec.onClick),
-        contentAlignment = Alignment.Center,
+private fun ToggleButton(spec: ToggleSpec, editMode: Boolean) {
+    Column(
+        modifier = Modifier.width(60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (spec.label2 != null) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(if (spec.active) AccentOn else ToggleOff)
+                .border(
+                    width = 0.5.dp,
+                    color = Color.White.copy(alpha = 0.10f),
+                    shape = CircleShape,
+                )
+                .clickable(onClick = spec.onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (spec.label2 != null) {
+                Text(
+                    text = spec.label2,
+                    color = IconWhite,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            } else {
+                Icon(
+                    painter = painterResource(id = spec.iconRes),
+                    contentDescription = spec.label,
+                    tint = IconWhite,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        if (editMode) {
             Text(
-                text = spec.label2,
-                color = IconWhite,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        } else {
-            Icon(
-                painter = painterResource(id = spec.iconRes),
-                contentDescription = spec.label,
-                tint = IconWhite,
-                modifier = Modifier.size(26.dp),
+                text = spec.label,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
