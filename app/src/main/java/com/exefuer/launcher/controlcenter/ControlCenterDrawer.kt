@@ -90,9 +90,9 @@ fun ControlCenterDrawer(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // 顶部电量胶囊：28 × 15 dp，白底黑字
+            // 顶部电量胶囊：28 × 15 dp，白底黑字；下边距与圆形按钮间距一致（2dp）
             BatteryPill(percent = ControlCenterState.batteryPercent)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(2.dp))
 
             // 开关网格：3 个一行、60dp 圆、2dp 间距
             ToggleRow(
