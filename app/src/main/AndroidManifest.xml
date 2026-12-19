@@ -85,7 +85,7 @@
             android:name=".controlcenter.ControlCenterActivity"
             android:exported="false"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.DeviceDefault" />
+            android:theme="@style/WanQiTranslucent" />
 
         <!-- 应用设置：独立应用入口，图标用 drawable/ic_settings -->
         <activity
