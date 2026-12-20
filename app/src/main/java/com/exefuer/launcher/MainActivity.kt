@@ -27,7 +27,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -144,9 +147,19 @@ class MainActivity : ComponentActivity() {
         // 内容铺满整块表盘：不加这个，底部会留一条系统 inset 的白边
         WindowCompat.setDecorFitsSystemWindows(window, false)
         rescueAfterScreenOn()
+        // 普通安卓：没有 Watch 特性时，系统状态栏/导航栏会盖在 edge-to-edge 内容上。
+        // 用系统栏 inset 给根布局留边（手表上 inset 为 0，保持原来的铺满圆屏）。
+        val hasWatchFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
         setContent {
             腕启Theme {
-                LauncherRoot(homeRequests)
+                val rootModifier = if (hasWatchFeature) {
+                    Modifier
+                } else {
+                    Modifier.windowInsetsPadding(WindowInsets.systemBars)
+                }
+                Box(modifier = Modifier.fillMaxSize().then(rootModifier)) {
+                    LauncherRoot(homeRequests)
+                }
             }
         }
     }

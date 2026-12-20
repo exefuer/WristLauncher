@@ -3,7 +3,15 @@
     <style name="MainActivityTheme.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@android:color/black</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
-        <item name="postSplashScreenTheme">@android:style/Theme.DeviceDefault</item>
+        <item name="postSplashScreenTheme">@style/WanQiNoActionBar</item>
+    </style>
+
+    <!-- 普通安卓兼容：没有 ActionBar（手表本身不显示），系统栏黑底白图标 -->
+    <style name="WanQiNoActionBar" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
     <!-- 控制中心：透明窗口 + 系统窗口背后模糊 -->
     <style name="WanQiTranslucent" parent="@android:style/Theme.DeviceDefault">
