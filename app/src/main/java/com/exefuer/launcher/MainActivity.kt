@@ -67,7 +67,7 @@ import com.exefuer.launcher.data.AppViewPreferences
 import com.exefuer.launcher.theme.腕启Theme
 import com.exefuer.launcher.watchface.WatchFaceHomeScreen
 
-class MainActivity : ComponentActivity() {
+class MainActivity : DensityActivity() {
 
     /**
      * 作为默认启动器时，用户按 Home 会以 `singleTask` 复用本实例并回调 [onNewIntent]；

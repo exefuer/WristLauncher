@@ -1,5 +1,7 @@
 package com.exefuer.launcher.controlcenter
 
+import com.exefuer.launcher.DensityActivity
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,7 +21,7 @@ import com.exefuer.launcher.theme.腕启Theme
  *
  * 表冠：逆时针旋转（delta < 0）退回表盘。
  */
-class ControlCenterActivity : ComponentActivity() {
+class ControlCenterActivity : DensityActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,5 +1,7 @@
 package com.exefuer.launcher.widgets
 
+import com.exefuer.launcher.DensityActivity
+
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,7 +23,7 @@ import com.exefuer.launcher.theme.腕启Theme
  * 以前小组件页是 MainActivity 里 HomePager 的第 1 页（HorizontalPager）；
  * 现在拆成单独 Activity：从表盘页按返回手势 / 侧滑进入，返回键或侧滑退出回表盘。
  */
-class WidgetsActivity : ComponentActivity() {
+class WidgetsActivity : DensityActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
