@@ -881,7 +881,7 @@ private fun NestEmptySlot(modifier: Modifier = Modifier) {
     )
 }
 
-/** 底部入口：进入完整应用列表（九宫格图标）。 */
+/** 底部入口：进入完整应用列表（参考应用的 drawer_picker_grid 点阵图标）。 */
 @Composable
 private fun NestEntryIcon(
     onClick: () -> Unit,
@@ -896,7 +896,7 @@ private fun NestEntryIcon(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_widget_apps),
+            painter = painterResource(id = R.drawable.drawer_picker_grid),
             contentDescription = "完整应用列表",
             tint = Color.White.copy(alpha = 0.92f),
             modifier = Modifier.size(glyphSize),
