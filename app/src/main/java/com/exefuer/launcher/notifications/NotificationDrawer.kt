@@ -76,7 +76,7 @@ private val CardShape = RoundedCornerShape(26.dp)
  * - TransformingLazyColumn(state = listState)，卡片用 transformedHeight + SurfaceTransformation
  *   做滚动形变；
  * - 进入时默认滚动到列表底部；
- * - 卡片按「卡片代码」样式（158dp 宽、26dp 圆角、#383043）；向左拖动超过阈值即标记已读
+ * - 卡片按「卡片代码」样式放大一号：196dp 宽、26dp 圆角、#383043；向左拖动超过阈值即标记已读
  *   （从列表移除并取消系统通知），否则弹回。
  */
 @Composable
@@ -235,7 +235,7 @@ private fun NotificationCard(
         onClick = onClick,
         modifier = modifier
             .graphicsLayer { translationX = offset.value }
-            .width(158.dp)
+            .width(196.dp)
             .pointerInput(entry.key) {
                 val maxSwipe = size.width.toFloat()
                 detectHorizontalDragGestures(
@@ -265,28 +265,28 @@ private fun NotificationCard(
         contentPadding = PaddingValues(0.dp),
         transformation = transformation,
     ) {
-        // 按卡片代码：宽 158dp、上下留 12dp、块间距 6dp（内部内容宽 134dp）
+        // 按卡片代码放大一号：宽 196dp、上下留 14dp、块间距 8dp（内部内容宽 168dp）
         Column(
             modifier = Modifier
-                .width(158.dp)
-                .padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .width(196.dp)
+                .padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // 头：18dp 头像 + 应用名 14sp + 时间 14sp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(18.dp),
+                    .height(22.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Avatar_AppEg：18dp 圆、粉底（#FF949E），里面是 18dp、12dp 圆角的应用图标
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
                         .background(AvatarBackground),
                     contentAlignment = Alignment.Center,
@@ -296,8 +296,8 @@ private fun NotificationCard(
                             bitmap = appIcon,
                             contentDescription = appName,
                             modifier = Modifier
-                                .size(18.dp)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(14.dp)),
                         )
                     } else {
                         Text(
@@ -312,7 +312,7 @@ private fun NotificationCard(
                 Text(
                     text = appName,
                     color = PrimaryTextColor,
-                    fontSize = 14.sp,
+                    fontSize = 17.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -321,7 +321,7 @@ private fun NotificationCard(
                 Text(
                     text = relativeTime(entry.postedAt, nowMillis),
                     color = VariantTextColor,
-                    fontSize = 14.sp,
+                    fontSize = 17.sp,
                     maxLines = 1,
                 )
             }
@@ -329,13 +329,13 @@ private fun NotificationCard(
             // 标题 16sp + 内容 16sp，间距 2dp
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = title,
                     color = PrimaryTextColor,
-                    fontSize = 16.sp,
+                    fontSize = 19.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -343,14 +343,14 @@ private fun NotificationCard(
                     Text(
                         text = content,
                         color = VariantTextColor,
-                        fontSize = 16.sp,
+                        fontSize = 19.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }
