@@ -262,15 +262,19 @@ fun NestAppList(
 
         val side = minOf(maxWidth, maxHeight)
         val iconSize = side * 0.24f
-        val ring = side * 0.29f
-        val diagX = ring * 0.866f
-        val diagY = ring * 0.5f
+        // 位置对齐参考应用 MeoWearLauncher 的动态网格（368 单位坐标）：
+        // 上/下 104，左右 ±90，上下 ±52
+        val unitDp = side / 368f
+        val ring = unitDp * 104f
+        val diagX = unitDp * 90f
+        val diagY = unitDp * 52f
 
         val density = LocalDensity.current
         val sidePx = with(density) { side.toPx() }
-        val ringPx = sidePx * 0.29f
-        val diagXPx = ringPx * 0.866f
-        val diagYPx = ringPx * 0.5f
+        val unitPx = sidePx / 368f
+        val ringPx = 104f * unitPx
+        val diagXPx = 90f * unitPx
+        val diagYPx = 52f * unitPx
 
         // 鱼眼：屏幕中心的图标最大（1.16x），向外圈逐渐缩小（0.86x）
         val fisheyeMaxDist = ringPx * 1.2f
@@ -301,35 +305,61 @@ fun NestAppList(
         val baseLeft = (maxWidth - iconSize) / 2
         val baseTop = (maxHeight - iconSize) / 2
 
-        // 整个六边形可以拖动，但限定在半径 maxDrag 内；松手后弹回中心
-        val maxDrag = with(density) { (side * 0.12f).toPx() }
+        // 参考应用 DynamicGridRebound 的橡皮筋拖动：
+        // - 径向阻力：maxTravel = 36/368 屏宽、dragGain = 0.8（越拖越难拉）；
+        // - 每个图标按 depth 拖尾：中心 1.0 领先，上 .76、两侧 .86、下侧 .92、入口 .70；
+        // - 松手后按释放速度做 spring(dampingRatio .58, stiffness 130) 回弹。
         val dragOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
         val scope = rememberCoroutineScope()
-        val settleBack: () -> Unit = {
-            scope.launch {
-                dragOffset.animateTo(
-                    targetValue = Offset.Zero,
-                    animationSpec = spring(
-                        dampingRatio = 0.65f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
-        }
-        val dragModifier = Modifier.pointerInput(maxDrag) {
+        var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        val maxTravel = 36f * unitPx
+        val dragTopDepth = 0.76f
+        val dragSideDepth = 0.86f
+        val dragLowerSideDepth = 0.92f
+        val dragEntryDepth = 0.70f
+
+        val dragModifier = Modifier.pointerInput(unitPx) {
+            var raw = Offset.Zero
+            var lastPosition = Offset.Zero
+            val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
             detectDragGestures(
-                onDragEnd = { settleBack() },
-                onDragCancel = { settleBack() },
+                onDragStart = {
+                    settleJob?.cancel()
+                    raw = nestDragUnproject(dragOffset.value, maxTravel)
+                    velocityTracker.resetTracking()
+                },
+                onDragEnd = {
+                    velocityTracker.addPosition(android.os.SystemClock.uptimeMillis(), lastPosition)
+                    val velocity = velocityTracker.calculateVelocity()
+                    val initial = nestReleaseVelocity(
+                        raw = raw,
+                        velocity = Offset(velocity.x, velocity.y),
+                        maxTravel = maxTravel,
+                    )
+                    settleJob = scope.launch {
+                        dragOffset.animateTo(
+                            targetValue = Offset.Zero,
+                            animationSpec = spring(dampingRatio = 0.58f, stiffness = 130f),
+                            initialVelocity = initial,
+                        )
+                    }
+                },
+                onDragCancel = {
+                    settleJob?.cancel()
+                    settleJob = scope.launch {
+                        dragOffset.animateTo(
+                            targetValue = Offset.Zero,
+                            animationSpec = spring(dampingRatio = 0.58f, stiffness = 130f),
+                        )
+                    }
+                },
                 onDrag = { change, dragAmount ->
                     change.consume()
-                    val newOffset = dragOffset.value + dragAmount
-                    val length = newOffset.getDistance()
-                    val clamped = if (length > maxDrag && length > 0f) {
-                        newOffset * (maxDrag / length)
-                    } else {
-                        newOffset
-                    }
-                    scope.launch { dragOffset.snapTo(clamped) }
+                    raw += dragAmount
+                    lastPosition = change.position
+                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                    val projected = nestDragProject(raw, maxTravel)
+                    scope.launch { dragOffset.snapTo(projected) }
                 },
             )
         }
@@ -337,14 +367,17 @@ fun NestAppList(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    translationX = dragOffset.value.x
-                    translationY = dragOffset.value.y
-                }
                 .then(dragModifier),
         ) {
             slotOffsets.forEachIndexed { index, (dx, dy) ->
                 val slotOffsetPx = slotOffsetsPx[index]
+                val dragDepth = when (index) {
+                    0 -> dragTopDepth
+                    1, 2 -> dragSideDepth
+                    4, 5 -> dragLowerSideDepth
+                    else -> 1f
+                }
+                val iconDrag = dragOffset.value * dragDepth
                 val slotModifier = Modifier
                     .offset(
                         x = baseLeft + dx.dp,
@@ -354,7 +387,7 @@ fun NestAppList(
                     .graphicsLayer {
                         val fisheye = nestFisheyeScale(
                             slotOffset = slotOffsetPx,
-                            dragOffset = dragOffset.value,
+                            dragOffset = iconDrag,
                             maxDist = fisheyeMaxDist,
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
@@ -364,6 +397,8 @@ fun NestAppList(
                             // 中心图标：从 0 弹出（spring 带一点回弹）；进列表时先消失
                             val pop = centerPop.value
                             val gone = (dp / 0.55f).coerceIn(0f, 1f)
+                            translationX = iconDrag.x
+                            translationY = iconDrag.y
                             scaleX = fisheye * pop * (1f - gone)
                             scaleY = fisheye * pop * (1f - gone)
                             alpha = pop.coerceIn(0f, 1f) * (1f - gone)
@@ -374,8 +409,8 @@ fun NestAppList(
                             val explode = sidePx * 0.55f * dp
                             val unitX = slotOffsetPx.x / ringPx
                             val unitY = slotOffsetPx.y / ringPx
-                            translationX = unitX * (extra + explode)
-                            translationY = unitY * (extra + explode)
+                            translationX = unitX * (extra + explode) + iconDrag.x
+                            translationY = unitY * (extra + explode) + iconDrag.y
                             scaleX = fisheye
                             scaleY = fisheye
                             alpha = t * (1f - dp)
@@ -405,9 +440,10 @@ fun NestAppList(
                     )
                     .size(iconSize)
                     .graphicsLayer {
+                        val entryDrag = dragOffset.value * dragEntryDepth
                         val fisheye = nestFisheyeScale(
                             slotOffset = entryOffsetPx,
-                            dragOffset = dragOffset.value,
+                            dragOffset = entryDrag,
                             maxDist = fisheyeMaxDist,
                             maxScale = fisheyeMaxScale,
                             minScale = fisheyeMinScale,
@@ -417,8 +453,8 @@ fun NestAppList(
                         val dp = disperseProgress.value.coerceIn(0f, 1f)
                         val extra = sidePx * 0.35f * (1f - t)
                         val explode = sidePx * 0.55f * dp
-                        translationX = entryOffsetPx.x / ringPx * (extra + explode)
-                        translationY = entryOffsetPx.y / ringPx * (extra + explode)
+                        translationX = entryOffsetPx.x / ringPx * (extra + explode) + entryDrag.x
+                        translationY = entryOffsetPx.y / ringPx * (extra + explode) + entryDrag.y
                         scaleX = fisheye
                         scaleY = fisheye
                         alpha = t * (1f - dp)
@@ -743,6 +779,47 @@ private fun nestFisheyeScale(
     val t = (distance / maxDist).coerceIn(0f, 1f)
     val eased = t * t * (3f - 2f * t)
     return maxScale - (maxScale - minScale) * eased
+}
+
+// ---- 参考应用 DynamicGridRebound 的橡皮筋拖动（像素坐标，maxTravel 为 36/368 屏宽） ----
+
+/** 越拖越难拉：factor = maxTravel * dragGain / (maxTravel + distance * dragGain)，dragGain = 0.8。 */
+private fun nestDragProject(raw: Offset, maxTravel: Float): Offset {
+    val gain = 0.8f
+    val distance = raw.getDistance()
+    val factor = maxTravel * gain / (maxTravel + distance * gain)
+    return raw * factor
+}
+
+/** 松手重新按下时从当前显示位置反推未投影的原始位移，避免跳变（DynamicGridRebound.unproject）。 */
+private fun nestDragUnproject(displayed: Offset, maxTravel: Float): Offset {
+    val gain = 0.8f
+    val distance = displayed.getDistance().coerceAtMost(maxTravel - 0.01f)
+    val factor = maxTravel / (gain * (maxTravel - distance))
+    return displayed * factor
+}
+
+/** 把松手速度经过橡皮筋曲线变换，并限制最大速度（85 逻辑单位/秒 ≈ 8.3 屏宽/秒）。 */
+private fun nestReleaseVelocity(raw: Offset, velocity: Offset, maxTravel: Float): Offset {
+    val gain = 0.8f
+    val distance = raw.getDistance()
+    val denominator = maxTravel + gain * distance
+    val factor = maxTravel * gain / denominator
+    val radial = if (distance > 0.001f) {
+        maxTravel * gain * gain * (raw.x * velocity.x + raw.y * velocity.y) /
+            (distance * denominator * denominator)
+    } else {
+        0f
+    }
+    val dx = factor * velocity.x - radial * raw.x
+    val dy = factor * velocity.y - radial * raw.y
+    val cap = maxTravel * 85f / 36f
+    val magnitude = kotlin.math.hypot(dx, dy)
+    return if (magnitude > cap && magnitude > 0f) {
+        Offset(dx * cap / magnitude, dy * cap / magnitude)
+    } else {
+        Offset(dx, dy)
+    }
 }
 
 /** 空槽位占位：与应用图标位同尺寸、同圆形的淡色圆，保持对称感。 */
