@@ -300,7 +300,7 @@ fun WidgetPageCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    WidgetAvatarMonogram(letter = widget.title.trim().take(1).ifBlank { "W" })
+                    WidgetCardAvatar(widget = widget, tint = accent)
                     Text(
                         text = widget.title,
                         color = primary,
@@ -346,6 +346,22 @@ fun WidgetPageCard(
                 }
             }
         }
+    }
+}
+
+/** 卡片头部图标：优先使用组件提供方声明的图标（image / emoji / 矢量）；没有声明时才退回字母头像。 */
+@Composable
+private fun WidgetCardAvatar(widget: WatchWidget, tint: Color) {
+    val hasDeclaredIcon = widget.iconImage != null || widget.iconEmoji != null || widget.iconRes != 0
+    if (hasDeclaredIcon) {
+        Box(
+            modifier = Modifier.size(18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            WidgetIcon(widget = widget, tint = tint, sizeDp = 18)
+        }
+    } else {
+        WidgetAvatarMonogram(letter = widget.title.trim().take(1).ifBlank { "W" })
     }
 }
 
