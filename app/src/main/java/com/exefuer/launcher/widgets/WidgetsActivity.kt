@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.exefuer.launcher.theme.腕启Theme
 
 /**
@@ -25,6 +27,13 @@ class WidgetsActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // 普通安卓：避开系统状态栏/导航栏（手表上 inset 为 0，仍铺满圆屏）
         val hasWatchFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+        if (!hasWatchFeature) {
+            // 普通安卓不需要顶栏：隐藏状态栏
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(WindowInsetsCompat.Type.statusBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
         setContent {
             腕启Theme {
                 val rootModifier = if (hasWatchFeature) {

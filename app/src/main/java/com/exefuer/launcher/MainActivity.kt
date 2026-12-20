@@ -53,9 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.exefuer.launcher.data.AppEntry
@@ -140,6 +143,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 应用 postSplashScreenTheme（WanQiNoActionBar）：否则 Activity 一直留在 Theme.SplashScreen，
+        // 普通安卓上会显示系统 ActionBar 顶栏盖住内容。
+        installSplashScreen()
         // 从图标/最近任务打开时，任务的 base intent 是 LAUNCHER，不是 HOME。
         // 这种任务息屏时不会被当作桌面跳过，小米的离线显示会走 hybrid 流程把前台抢走，
         // 所以先把自己重建成 HOME 任务，再渲染界面。
@@ -150,6 +156,13 @@ class MainActivity : ComponentActivity() {
         // 普通安卓：没有 Watch 特性时，系统状态栏/导航栏会盖在 edge-to-edge 内容上。
         // 用系统栏 inset 给根布局留边（手表上 inset 为 0，保持原来的铺满圆屏）。
         val hasWatchFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+        if (!hasWatchFeature) {
+            // 普通安卓不需要顶栏：隐藏状态栏（从顶部下滑仍可临时呼出系统栏）
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(WindowInsetsCompat.Type.statusBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
         setContent {
             腕启Theme {
                 val rootModifier = if (hasWatchFeature) {
