@@ -169,9 +169,8 @@ fun NestAppList(
     }
 
     if (fullList || listTransitionActive) {
-        BackHandler {
-            if (fullList && !listTransitionActive) closeFullList()
-        }
+        // 应用列表屏蔽滑动/返回退出：返回手势不再关闭完整列表（也不退出应用列表）
+        BackHandler { }
     }
 
     // 编辑模式优先级最高

@@ -106,7 +106,8 @@ fun AppListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    BackHandler(enabled = onClose != null) { onClose?.invoke() }
+    // 应用列表屏蔽滑动/返回退出：这里只吞掉返回事件，不关闭列表（退出走桌面主页键）
+    BackHandler(enabled = onClose != null) { }
 
     // 切换按钮用官方 EdgeButton：滚到列表末尾时从底边升起，文字是「点下去会切到的视图」
     val toggleTarget = if (style == AppListViewStyle.LIST) {
@@ -260,47 +261,16 @@ private fun AppListViewScreen(
 
     // 返回键：先退出移动模式，再回到表盘
     BackHandler(enabled = onClose != null || editingKey != null) {
-        if (editingKey != null) editingKey = null else onClose?.invoke()
+        // 应用列表屏蔽滑动退出：只退出排序编辑模式，不退出应用列表
+        if (editingKey != null) editingKey = null
     }
 
-    val closeGestureModifier = if (onClose == null) {
-        Modifier
-    } else {
-        // 在 Initial 阶段旁听手势：向右滑动超过阈值就回到表盘，
-        // 不消费事件，列表滚动与按钮点击都不受影响。
-        Modifier.pointerInput(onClose) {
-            val threshold = 72.dp.toPx()
-            awaitEachGesture {
-                val down = awaitFirstDown(
-                    requireUnconsumed = false,
-                    pass = PointerEventPass.Initial
-                )
-                var totalX = 0f
-                var horizontal: Boolean? = null
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    val dx = change.position.x - change.previousPosition.x
-                    val dy = change.position.y - change.previousPosition.y
-                    if (horizontal == null && (abs(dx) > 8f || abs(dy) > 8f)) {
-                        horizontal = abs(dx) > abs(dy)
-                    }
-                    if (horizontal == true) totalX += dx
-                }
-                if (horizontal == true && totalX > threshold) {
-                    // 移动模式下右滑只退出移动，不直接离开应用列表
-                    if (editingKey != null) editingKey = null else onClose()
-                }
-            }
-        }
-    }
+    // 应用列表屏蔽了右滑退出：不再注册 closeGestureModifier
 
     // 表冠：完全交给官方行为（滚动、侧边指示器、每格震动都由它负责）
     val listRotary = androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(listState)
     androidx.compose.runtime.key(resumeTick) {
     ScreenScaffold(
-        modifier = closeGestureModifier,
         scrollState = listState,
         // 官方的边缘按钮：滚到底时升起，用来切换「图标/列表」视图；取色跟随表盘
         edgeButton = {
