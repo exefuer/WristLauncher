@@ -4,15 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,6 +38,14 @@ import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.curvedText
 import com.exefuer.launcher.theme.FacePalette
@@ -90,7 +103,8 @@ fun HomePager(
     }
 
     val emptyPage = widgets.isEmpty()
-    val pageCount = 1 + widgets.size + if (emptyPage || editMode) 1 else 0
+    // 第 0 页表盘，第 1 页是小组件列表（空时提示页），编辑态再追加一页管理入口
+    val pageCount = 1 + 1 + if (editMode) 1 else 0
     val pagerState = rememberPagerState(initialPage = 0) { pageCount }
 
     // 表冠：第 0 页（表盘）交给两个抽屉，其它页翻页
@@ -146,28 +160,22 @@ fun HomePager(
                     face(page == pagerState.currentPage)
                 }
 
-                page <= widgets.size -> {
-                    val widget = widgets[page - 1]
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(SolidColor(widgetPageBackground(container))),
-                    ) {
-                        WidgetPageCard(
-                            widget = widget,
-                            container = container,
-                            accent = accent,
-                            editMode = editMode,
-                            onRemove = {
-                                enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
-                                editTick++
-                            },
-                            onLongPress = {
-                                editMode = true
-                                editTick++
-                            },
-                        )
-                    }
+                page == 1 && !emptyPage -> {
+                    // 小组件页：官方组件列表（TransformingLazyColumn），卡片自动水平居中
+                    WidgetListPage(
+                        widgets = widgets,
+                        container = container,
+                        accent = accent,
+                        editMode = editMode,
+                        onRemove = { widget ->
+                            enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
+                            editTick++
+                        },
+                        onLongPress = {
+                            editMode = true
+                            editTick++
+                        },
+                    )
                 }
 
                 else -> {
@@ -246,7 +254,46 @@ private fun EmptyOrManagePage(
     }
 }
 
-/** 单张圆形小组件卡：贴合圆屏，长按进编辑，编辑态右上角 ×。 */
+/** 小组件列表页：与通知中心一样的官方列表方法（AppScaffold + ScreenScaffold + TransformingLazyColumn）。 */
+@Composable
+private fun WidgetListPage(
+    widgets: List<WatchWidget>,
+    container: Color,
+    accent: Color,
+    editMode: Boolean,
+    onRemove: (WatchWidget) -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val listState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+
+    AppScaffold(containerColor = widgetPageBackground(container)) {
+        ScreenScaffold(scrollState = listState) { contentPadding ->
+            TransformingLazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                items(widgets, key = { it.id }) { widget ->
+                    WidgetPageCard(
+                        widget = widget,
+                        container = container,
+                        accent = accent,
+                        editMode = editMode,
+                        onRemove = { onRemove(widget) },
+                        onLongPress = onLongPress,
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier.transformedHeight(this, transformationSpec),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 单张小组件卡片：按提供的卡片代码（184dp 宽、26dp 圆角、#383043 底）展示。 */
 @Composable
 fun WidgetPageCard(
     widget: WatchWidget,
@@ -256,84 +303,126 @@ fun WidgetPageCard(
     onRemove: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    transformation: SurfaceTransformation? = null,
 ) {
     val chrome = widget.chrome
-    val titleColor = (chrome?.contentColor ?: Color.White).copy(alpha = 0.62f)
+    // 卡片代码里的文字颜色：#F5E0FF（主文本）/ #D9C7E3（次文本）
+    val primary = chrome?.contentColor ?: Color(0xFFF5E0FF)
+    val variant = primary.copy(alpha = 0.78f)
+
+    val timeText = androidx.compose.runtime.produceState(initialValue = "") {
+        val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        while (true) {
+            value = formatter.format(java.util.Date())
+            kotlinx.coroutines.delay(15_000L)
+        }
+    }
 
     Box(
         modifier = modifier
-            .fillMaxSize()
+            .graphicsLayer {
+                if (transformation != null) {
+                    with(transformation) {
+                        applyContainerTransformation()
+                        applyContentTransformation()
+                    }
+                }
+            }
             .then(WidgetPageLongPressModifier(onLongPress)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .widgetBackground(
-                    background = chrome?.background,
-                    fallback = container,
-                    scrim = chrome?.scrim ?: 0f,
-                )
-                .border(width = 1.dp, color = accent.copy(alpha = 0.18f), shape = CircleShape)
-                .padding(horizontal = 38.dp, vertical = 46.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            WidgetIcon(widget = widget, tint = accent, sizeDp = 16)
-            Spacer(Modifier.height(4.dp))
-            Text(text = widget.title, color = titleColor, fontSize = 11.sp)
-
-            Box(
+        Box(modifier = Modifier.size(width = 184.dp, height = 134.dp)) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(26.dp))
+                    .widgetBackground(
+                        background = chrome?.background,
+                        fallback = Color(0xFF383043),
+                        scrim = chrome?.scrim ?: 0f,
+                    )
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    widget.body()
+                Spacer(Modifier.height(12.dp))
+
+                // 头部：18dp 字母头像 + 应用/组件名 14sp + 时间 14sp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WidgetAvatarMonogram(letter = widget.title.trim().take(1).ifBlank { "W" })
+                    Text(
+                        text = widget.title,
+                        color = primary,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = timeText.value,
+                        color = variant,
+                        fontSize = 14.sp,
+                    )
+                }
+
+                // 内容区：148 × 74dp，放小组件自己的内容
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(74.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        widget.body()
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+            }
+
+            if (editMode) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 4.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onRemove,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = "×", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                 }
             }
+        }
+    }
+}
 
-            Spacer(Modifier.height(16.dp))
-        }
-
-        // 顶部弧形时间（贴圆屏上沿）
-        val timeText = androidx.compose.runtime.produceState(initialValue = "") {
-            val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            while (true) {
-                value = formatter.format(java.util.Date())
-                kotlinx.coroutines.delay(15_000L)
-            }
-        }
-        CurvedLayout(modifier = Modifier.fillMaxSize().padding(12.dp), anchor = 270f) {
-            curvedText(
-                text = timeText.value,
-                color = accent,
-                style = CurvedTextStyle(
-                    fontSize = 15.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                ),
-                maxSweepAngle = 90f,
-            )
-        }
-
-        if (editMode) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 22.dp, end = 34.dp)
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onRemove,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = "×", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
-            }
-        }
+/** 18dp 字母头像（Avatar_Monogram）：粉底 #FF949E、深紫字 #38005E、16sp。 */
+@Composable
+private fun WidgetAvatarMonogram(letter: String) {
+    Box(
+        modifier = Modifier
+            .size(18.dp)
+            .clip(RoundedCornerShape(200.dp))
+            .background(Color(0xFFFF949E)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = letter,
+            color = Color(0xFF38005E),
+            textAlign = TextAlign.Center,
+            fontSize = 16.sp,
+            lineHeight = 16.sp,
+        )
     }
 }
