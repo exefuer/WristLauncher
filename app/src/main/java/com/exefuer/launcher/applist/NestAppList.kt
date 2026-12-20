@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -113,82 +114,58 @@ fun NestAppList(
 ) {
     var showEditMode by remember { mutableStateOf(false) }
 
-    // 进入巢的转场（两步同时进行）：
-    // 1) 表盘（背景）逐渐变黑；2) 中心图标冒出、四周图标由外向内滑入
+    // 进入巢的转场：参考 MeoWearLauncher 的 DynamicGridEntrance
+    // （每个图标独立的 spread / scale / alpha 弹簧时序，560ms）
+    val entranceElapsed = remember { Animatable(0f) }
     val enterFade = remember { Animatable(0f) }
-    val centerPop = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.coroutineScope {
             launch {
-                enterFade.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = 420,
-                        easing = FastOutSlowInEasing,
-                    ),
+                entranceElapsed.animateTo(
+                    targetValue = NestGridEntrance.durationMillis,
+                    animationSpec = tween(durationMillis = 560, easing = LinearEasing),
                 )
             }
             launch {
-                centerPop.animateTo(
+                enterFade.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.55f,
-                        stiffness = Spring.StiffnessLow,
-                    ),
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
                 )
             }
         }
     }
 
-    // 点击底部入口 → 完整应用列表：
-    // 1) 中心图标消失、四周图标向外辐射扩散淡出；2) 完整应用列表随后「冒」出来
+    // 点击底部入口 → 完整应用列表：参考 DynamicGridMotion.sample(progress)，
+    // 0 = 巢网格，1 = 完整列表（150ms，单条连续进度，返回时反向播放）
     var fullList by remember { mutableStateOf(false) }
     var listTransitionActive by remember { mutableStateOf(false) }
-    val disperseProgress = remember { Animatable(0f) }
-    val listAppear = remember { Animatable(0f) }
+    val transitionProgress = remember { Animatable(0f) }
     val navScope = rememberCoroutineScope()
     val openFullList: () -> Unit = {
         if (!fullList && !listTransitionActive) {
             listTransitionActive = true
             navScope.launch {
-                // 1) 先扩散到 65%：中心图标消失、四周图标加速向外（ease-in 像被弹开）
-                disperseProgress.animateTo(
-                    targetValue = 0.65f,
-                    animationSpec = tween(
-                        durationMillis = 240,
-                        easing = CubicBezierEasing(0.3f, 0f, 0.7f, 1f),
-                    ),
+                transitionProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 150, easing = LinearEasing),
                 )
-                // 2) 剩余扩散与完整列表「回弹冒出」同时进行，避免中间黑屏干等
-                kotlinx.coroutines.coroutineScope {
-                    launch {
-                        disperseProgress.animateTo(
-                            targetValue = 1f,
-                            animationSpec = tween(
-                                durationMillis = 280,
-                                easing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f),
-                            ),
-                        )
-                    }
-                    launch {
-                        listAppear.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.42f,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                        )
-                    }
-                }
                 fullList = true
                 listTransitionActive = false
-                disperseProgress.snapTo(0f)
-                listAppear.snapTo(0f)
             }
         }
     }
     val closeFullList: () -> Unit = {
-        if (fullList && !listTransitionActive) fullList = false
+        if (fullList && !listTransitionActive) {
+            listTransitionActive = true
+            navScope.launch {
+                transitionProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 150, easing = LinearEasing),
+                )
+                fullList = false
+                listTransitionActive = false
+            }
+        }
     }
 
     if (fullList || listTransitionActive) {
@@ -261,10 +238,11 @@ fun NestAppList(
         )
 
         val side = minOf(maxWidth, maxHeight)
-        val iconSize = side * 0.24f
-        // 位置对齐参考应用 MeoWearLauncher 的动态网格（368 单位坐标）：
-        // 上/下 104，左右 ±90，上下 ±52
+        // 参考应用 MeoWearLauncher 动态网格的 368 单位坐标：
+        // 位置 上/下 104、左右 ±90、上下 ±52；图标基础尺寸 中心 90、其它 80
         val unitDp = side / 368f
+        val centerIconSize = unitDp * 90f
+        val outerIconSize = unitDp * 80f
         val ring = unitDp * 104f
         val diagX = unitDp * 90f
         val diagY = unitDp * 52f
@@ -275,11 +253,6 @@ fun NestAppList(
         val ringPx = 104f * unitPx
         val diagXPx = 90f * unitPx
         val diagYPx = 52f * unitPx
-
-        // 鱼眼：屏幕中心的图标最大（1.16x），向外圈逐渐缩小（0.86x）
-        val fisheyeMaxDist = ringPx * 1.2f
-        val fisheyeMaxScale = 1.16f
-        val fisheyeMinScale = 0.86f
 
         // 应用位（不含底部入口），顺序 = 视觉上的「从上到下、从左到右」
         val slotOffsets = listOf(
@@ -300,10 +273,8 @@ fun NestAppList(
             Offset(diagXPx, diagYPx),
         )
         val entryOffsetPx = Offset(0f, ringPx)
-
-        // 图标/槽位左上角基准（让图标中心正好落在屏幕中心）
-        val baseLeft = (maxWidth - iconSize) / 2
-        val baseTop = (maxHeight - iconSize) / 2
+        val centerX = maxWidth / 2
+        val centerY = maxHeight / 2
 
         // 参考应用 DynamicGridRebound 的橡皮筋拖动：
         // - 径向阻力：maxTravel = 36/368 屏宽、dragGain = 0.8（越拖越难拉）；
@@ -378,43 +349,26 @@ fun NestAppList(
                     else -> 1f
                 }
                 val iconDrag = dragOffset.value * dragDepth
+                // 参考动态网格：中心图标基础 90 单位，其它 80 单位（368 单位制）
+                val slotSize = if (index == 3) centerIconSize else outerIconSize
                 val slotModifier = Modifier
                     .offset(
-                        x = baseLeft + dx.dp,
-                        y = baseTop + dy.dp,
+                        x = centerX + dx.dp - slotSize * 0.5f,
+                        y = centerY + dy.dp - slotSize * 0.5f,
                     )
-                    .size(iconSize)
+                    .size(slotSize)
                     .graphicsLayer {
-                        val fisheye = nestFisheyeScale(
-                            slotOffset = slotOffsetPx,
-                            dragOffset = iconDrag,
-                            maxDist = fisheyeMaxDist,
-                            maxScale = fisheyeMaxScale,
-                            minScale = fisheyeMinScale,
-                        )
-                        val dp = disperseProgress.value.coerceIn(0f, 1f)
-                        if (index == 3) {
-                            // 中心图标：从 0 弹出（spring 带一点回弹）；进列表时先消失
-                            val pop = centerPop.value
-                            val gone = (dp / 0.55f).coerceIn(0f, 1f)
-                            translationX = iconDrag.x
-                            translationY = iconDrag.y
-                            scaleX = fisheye * pop * (1f - gone)
-                            scaleY = fisheye * pop * (1f - gone)
-                            alpha = pop.coerceIn(0f, 1f) * (1f - gone)
-                        } else {
-                            // 四周图标：从屏幕外沿半径方向由外向内滑入；进列表时向外辐射扩散
-                            val t = enterFade.value
-                            val extra = sidePx * 0.35f * (1f - t)
-                            val explode = sidePx * 0.55f * dp
-                            val unitX = slotOffsetPx.x / ringPx
-                            val unitY = slotOffsetPx.y / ringPx
-                            translationX = unitX * (extra + explode) + iconDrag.x
-                            translationY = unitY * (extra + explode) + iconDrag.y
-                            scaleX = fisheye
-                            scaleY = fisheye
-                            alpha = t * (1f - dp)
-                        }
+                        val entrance = NestGridEntrance.sample(index, entranceElapsed.value)
+                        val frame = nestGridFrame(transitionProgress.value)
+                        // 参考 QuickIcon：p * frame.spread * entrance.spread + quickY + 拖动
+                        translationX = slotOffsetPx.x * (entrance.spread * frame.spread - 1f) + iconDrag.x
+                        translationY = slotOffsetPx.y * (entrance.spread * frame.spread - 1f) +
+                            frame.quickY * unitPx + iconDrag.y
+                        val quickScale = 1f + 0.05f * ((frame.spread - 1f) / 0.38f)
+                        val scale = quickScale * entrance.scale
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = entrance.alpha * frame.quickAlpha
                     }
                 val app = pageApps.getOrNull(index)
                 if (app != null) {
@@ -429,54 +383,44 @@ fun NestAppList(
                 }
             }
 
-            // 底部居中的入口：进入完整应用列表
+            // 底部居中的入口：进入完整应用列表（参考 LauncherIcon：originY * entrance.spread）
             NestEntryIcon(
                 onClick = openFullList,
-                glyphSize = iconSize * 0.5f,
+                glyphSize = outerIconSize * 0.5f,
                 modifier = Modifier
                     .offset(
-                        x = baseLeft,
-                        y = baseTop + ring,
+                        x = centerX - outerIconSize * 0.5f,
+                        y = centerY + ring - outerIconSize * 0.5f,
                     )
-                    .size(iconSize)
+                    .size(outerIconSize)
                     .graphicsLayer {
+                        val entrance = NestGridEntrance.sample(NestGridEntrance.launcher, entranceElapsed.value)
+                        val frame = nestGridFrame(transitionProgress.value)
                         val entryDrag = dragOffset.value * dragEntryDepth
-                        val fisheye = nestFisheyeScale(
-                            slotOffset = entryOffsetPx,
-                            dragOffset = entryDrag,
-                            maxDist = fisheyeMaxDist,
-                            maxScale = fisheyeMaxScale,
-                            minScale = fisheyeMinScale,
-                        )
-                        // 入口在底部，属于「四周」：由下向外向内滑入；进列表时向外辐射扩散
-                        val t = enterFade.value
-                        val dp = disperseProgress.value.coerceIn(0f, 1f)
-                        val extra = sidePx * 0.35f * (1f - t)
-                        val explode = sidePx * 0.55f * dp
-                        translationX = entryOffsetPx.x / ringPx * (extra + explode) + entryDrag.x
-                        translationY = entryOffsetPx.y / ringPx * (extra + explode) + entryDrag.y
-                        scaleX = fisheye
-                        scaleY = fisheye
-                        alpha = t * (1f - dp)
+                        translationX = entryDrag.x
+                        translationY = entryOffsetPx.y * (entrance.spread - 1f) + entryDrag.y
+                        val scale = frame.launcherScale * entrance.scale
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = frame.launcherAlpha * entrance.alpha
                     },
             )
         }
 
-    }
-
-        // 完整列表层：四周图标散开后「冒」出来（缩放 + 淡入，带轻微回弹）
+        // 完整列表层：参考 DynamicGridMotion.sample(progress) 的抽屉帧
+        // scale .14→1、y 104→0 单位、alpha 0→1；同时巢图标 spread 1→1.38、上移 24、淡出
         if (listTransitionActive) {
+            val frame = nestGridFrame(transitionProgress.value)
             IconGridAppList(
                 apps = apps,
                 onOpen = onOpen,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val t = listAppear.value.coerceIn(0f, 1f)
-                        alpha = t
-                        val s = 0.45f + 0.55f * t
-                        scaleX = s
-                        scaleY = s
+                        scaleX = frame.scale
+                        scaleY = frame.scale
+                        translationY = frame.y * unitPx
+                        alpha = frame.alpha
                     },
                 onClose = { closeFullList() },
                 fisheyeStrengthPercent = 150,
@@ -497,6 +441,7 @@ fun NestAppList(
                     },
             )
         }
+    }
     }
     }
 }
@@ -820,6 +765,80 @@ private fun nestReleaseVelocity(raw: Offset, velocity: Offset, maxTravel: Float)
     } else {
         Offset(dx, dy)
     }
+}
+
+// ---- 参考 MeoWearLauncher 的 DynamicGridEntrance / DynamicGridMotion（原样搬来的时序） ----
+
+/** 进入巢：每个图标独立的 spread/scale/alpha 弹簧时序，560ms（对应 DynamicGridEntrance）。 */
+private object NestGridEntrance {
+    const val durationMillis = 560f
+    const val launcher = 6
+
+    // VID_20261015_170417, frames 34–45 at 60 fps: top, sides, centre, lower sides, launcher.
+    private val spreads = floatArrayOf(1.25f, 1.40f, 1.40f, 1.00f, 1.50f, 1.50f, 1.30f)
+    private val scales = floatArrayOf(1.06f, 1.08f, 1.08f, 1.12f, 1.08f, 1.08f, 0.75f)
+    private val enters = floatArrayOf(50f, 65f, 70f, 85f, 100f, 105f, 145f)
+
+    data class Icon(val spread: Float, val scale: Float, val alpha: Float)
+
+    private fun smooth(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+
+    /** Remaining displacement of a unit spring released from rest. */
+    private fun remaining(elapsed: Float, damping: Float, frequency: Float): Float {
+        val springTime = elapsed / 1.5f
+        val seconds = springTime.coerceAtLeast(0f) / 1000f
+        val root = kotlin.math.sqrt(1f - damping * damping)
+        val angle = frequency * root * seconds
+        val spring = kotlin.math.exp(-damping * frequency * seconds) *
+            (kotlin.math.cos(angle) + damping / root * kotlin.math.sin(angle))
+        // Remove the sub-pixel tail with zero velocity at the final frame, rather than snapping.
+        return spring * (1f - smooth((springTime - 215f) / 60f))
+    }
+
+    fun sample(index: Int, elapsed: Float): Icon {
+        if (elapsed >= durationMillis) return Icon(1f, 1f, 1f)
+        val local = (elapsed - enters[index]).coerceAtLeast(0f)
+        val position = remaining(local, 0.68f, 30f)
+        val size = remaining(local, 0.50f, 32f)
+        return Icon(
+            spread = 1f + (spreads[index] - 1f) * position,
+            scale = 1f + (scales[index] - 1f) * size,
+            alpha = smooth(local / if (index == launcher) 80f else 60f),
+        )
+    }
+}
+
+/** DynamicGridMotion.sample(progress)：0 = 巢网格，1 = 完整列表。 */
+private data class NestGridFrame(
+    val scale: Float,
+    val y: Float,
+    val alpha: Float,
+    val quickAlpha: Float,
+    val spread: Float,
+    val quickY: Float,
+    val launcherAlpha: Float,
+    val launcherScale: Float,
+)
+
+private fun nestGridFrame(progress: Float): NestGridFrame {
+    // Keep the visual phases proportional while changing the playback duration.
+    val time = progress.coerceIn(0f, 1f) * 310f
+    fun phase(delay: Float, duration: Float, cubic: Boolean = false): Float {
+        val t = ((time - delay) / duration).coerceIn(0f, 1f)
+        return if (cubic) 1f - (1f - t) * (1f - t) * (1f - t) else t * t * (3f - 2f * t)
+    }
+    val expand = phase(0f, 135f)
+    val grow = phase(40f, 235f, true)
+    return NestGridFrame(
+        scale = 0.14f + 0.86f * grow,
+        y = 104f * (1f - grow),
+        alpha = phase(30f, 115f),
+        quickAlpha = 1f - phase(25f, 125f),
+        spread = 1f + 0.38f * expand,
+        quickY = -24f * expand,
+        launcherAlpha = 1f - phase(35f, 90f),
+        launcherScale = 1f + 0.8f * expand,
+    )
 }
 
 /** 空槽位占位：与应用图标位同尺寸、同圆形的淡色圆，保持对称感。 */
