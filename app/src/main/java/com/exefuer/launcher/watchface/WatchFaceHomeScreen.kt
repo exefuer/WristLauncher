@@ -54,13 +54,14 @@ import kotlinx.coroutines.withContext
  * 表盘主页：显示当前选中的表盘（Watchmaker `.watch` 宿主，未安装时退回内置数字表盘）。
  *
  * - 长按表盘：打开表盘选择器（左右翻页预览）
- * - 转一下表冠 / 从下半屏上滑：打开应用列表
+ * - 从下半屏上滑：控制中心；从上半屏下滑：通知中心；转表冠同样可以打开这两个中心
+ * - 返回手势 / 左滑返回：进入小组件页（独立 Activity）
  * - 主屏不再放任何常驻按钮，整块屏幕都留给表盘
  */
 @Composable
 fun WatchFaceHomeScreen(
     onOpenApps: () -> Unit,
-    /** 表盘右滑：打开小组件页。 */
+    /** 表盘返回手势：进入小组件页（独立 Activity）。 */
     onOpenWidgets: () -> Unit = {},
     /** 打开控制中心（独立 Activity）。 */
     onOpenControlCenter: () -> Unit = {},
@@ -205,65 +206,41 @@ fun WatchFaceHomeScreen(
         }
     }
 
-    // 表冠：转一下（任一方向累计到阈值）就打开应用列表。
+    // 表冠：转一下（任一方向累计到阈值）就打开控制中心 / 通知中心。
     // 选择器 / 商店打开时让出表冠焦点，避免和它们的滚动抢事件。
     val focusRequester = remember { FocusRequester() }
-
-    // 从外部应用返回表盘后表冠有概率失效：重建旋钮层让焦点重新申请一次
-    val resumeTick = com.exefuer.launcher.rememberResumeTick()
     val rotaryThreshold = with(LocalDensity.current) { 40.dp.toPx() }
-    // 回调用 rememberUpdatedState 包一层：手势节点（pointerInput / rotaryScrollable）
-    // 不能因为每次重组产生的新 lambda 而重建，否则滑到一半节点被换掉，手势会被取消。
-    val openAppsCallback by rememberUpdatedState(onOpenApps)
-    val openWidgetsCallback by rememberUpdatedState(onOpenWidgets)
+    // 回调用 rememberUpdatedState 包一层：rotaryScrollable 的 behavior 不能因为每次重组产生的新 lambda 而重建。
     val openDrawerCallback by rememberUpdatedState(onOpenDrawer)
     val openNotificationsCallback by rememberUpdatedState(onOpenNotifications)
-    // 表冠旋转统一由 HomePager 处理（表盘页 = 控制中心/通知中心，小组件页 = 翻页），这里不再挂表冠。
 
-    // 表盘不是前台（小组件页盖在上面）时不要响应手势。
-    // 关键：pointerInput 的 key 必须是常量，不能用 active / lambda ——
-    // 否则每次重组都会重建手势节点，滑到一半手势被取消（表现为「右滑没反应」）。
+    // 表盘不是前台时不要响应表冠。
     val activeState = rememberUpdatedState(active)
-    val gestureModifier = Modifier.pointerInput(Unit) {
-        val threshold = 56.dp.toPx()
-        val horizontalThreshold = 52.dp.toPx()
-        val axisLock = 12.dp.toPx()
-        val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-        awaitEachGesture {
-            velocityTracker.resetTracking()
-            val down = awaitFirstDown(
-                requireUnconsumed = false,
-                pass = PointerEventPass.Initial,
-            )
-            if (!activeState.value) return@awaitEachGesture
-            val startY = down.position.y
-            val height = size.height
-            var totalX = 0f
-            var totalY = 0f
-            var horizontal: Boolean? = null
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id }
-                if (change == null) break
-                if (!change.pressed) break
-                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                val dy = change.position.y - change.previousPosition.y
-                val dx = change.position.x - change.previousPosition.x
-                if (horizontal == null && (abs(dx) > axisLock || abs(dy) > axisLock)) {
-                    horizontal = abs(dx) > abs(dy)
-                }
-                when {
-                    horizontal == true -> totalX += dx
-                    horizontal == false -> totalY += dy
-                }
-            }
-            when {
-                // 表盘上右滑 = 无操作（不再打开小组件页，避免误触）
-                horizontal == true -> return@awaitEachGesture
-                // 从底部往上滑 → 控制中心
-                totalY < -threshold && startY > height * 0.55f -> openDrawerCallback()
-                // 从上半屏往下滑 → 通知中心
-                totalY > threshold && startY < height * 0.38f -> openNotificationsCallback()
+
+    // 表冠（只在表盘页响应）：顺时针 = 控制中心，逆时针 = 通知中心
+    val rotaryHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val rotaryBehavior = remember(rotaryThreshold, rotaryHaptics) {
+        object : RotaryScrollableBehavior {
+            private var accumulated = 0f
+            private var lastTrigger = 0L
+
+            override suspend fun CoroutineScope.performScroll(
+                timestampMillis: Long,
+                delta: Float,
+                inputDeviceId: Int,
+                orientation: Orientation,
+            ) {
+                if (!activeState.value) return
+                accumulated += delta
+                if (abs(accumulated) < rotaryThreshold) return
+                val clockwise = accumulated > 0f
+                accumulated = 0f
+                if (timestampMillis - lastTrigger < 350L) return
+                lastTrigger = timestampMillis
+                rotaryHaptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                )
+                if (clockwise) openDrawerCallback() else openNotificationsCallback()
             }
         }
     }
@@ -272,9 +249,10 @@ fun WatchFaceHomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            // 下半屏上滑 → 应用列表；上沿下滑 → 控制中心；右滑 → 小组件页。
-            // 表盘本体是 AndroidView 会吃掉点击，所以用 Initial 阶段旁听。
-            .then(gestureModifier),
+            // 手势（下拉通知 / 上拉控制中心）统一由 MainActivity 的表盘页手势处理，只有表盘页会挂；
+            // 这里只挂表冠：顺时针 = 控制中心，逆时针 = 通知中心。
+            .requestFocusOnHierarchyActive()
+            .rotaryScrollable(behavior = rotaryBehavior, focusRequester = focusRequester),
     ) {
         if (selected?.isLunch == true) {
             // Lunch 表盘：第三方 APK 里的 FrameLayout，用插件自己的 context 实例化

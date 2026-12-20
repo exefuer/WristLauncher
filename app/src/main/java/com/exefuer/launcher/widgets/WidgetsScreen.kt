@@ -1,7 +1,6 @@
 package com.exefuer.launcher.widgets
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,52 +31,42 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.CurvedLayout
-import androidx.wear.compose.foundation.CurvedTextStyle
-import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
-import androidx.wear.compose.foundation.pager.HorizontalPager
-import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
-import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.curvedText
 import com.exefuer.launcher.theme.FacePalette
 import com.exefuer.launcher.widgets.external.ExternalWidgetBinding
 import com.exefuer.launcher.widgets.external.ExternalWidgetHost
 import com.exefuer.launcher.widgets.external.toWatchWidget
+import kotlinx.coroutines.delay
 
 /**
- * 主页 = 一个横向 Pager（跟手）：
- * 第 0 页表盘，第 1..n 页小组件；没有小组件时第 1 页是提示/管理入口。
- *
- * 注意：**不要**用 resumeTick 之类的东西给 Pager 重新建节点，
- * 否则每次回到前台表盘都会重新加载，表现成「先闪一下内置表盘」。
+ * 小组件页（独立 Activity 的内容）：
+ * - 不再有横向 Pager；小组件直接以列表形式呈现；
+ * - 列表沿用官方 AppScaffold + ScreenScaffold + TransformingLazyColumn 的方法；
+ * - 卡片按给定的 Card 代码（list.txt / gird.txt）做：184dp 宽、26dp 圆角、#383043 底；
+ * - 不在这一页响应任何「上拉/下拉 → 控制中心 / 通知中心」的手势（那是表盘页面的事）。
  */
-@OptIn(ExperimentalWearFoundationApi::class)
 @Composable
-fun HomePager(
-    modifier: Modifier = Modifier,
-    /** 表盘页顺时针旋转表冠（打开控制中心）。 */
-    onCrownClockwise: () -> Unit = {},
-    /** 表盘页逆时针旋转表冠（打开通知中心）。 */
-    onCrownCounterClockwise: () -> Unit = {},
-    face: @Composable (active: Boolean) -> Unit,
-) {
+fun WidgetsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val container = FacePalette.container.value
     val accent = FacePalette.accent.value
 
+    LaunchedEffect(Unit) { FacePalette.refresh(context) }
+
     var externalBindings by remember { mutableStateOf(emptyList<ExternalWidgetBinding>()) }
     var discoveryToken by remember { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(discoveryToken) {
+    LaunchedEffect(discoveryToken) {
         externalBindings = ExternalWidgetHost.discover(context)
     }
 
@@ -95,105 +85,40 @@ fun HomePager(
     var managerVisible by remember { mutableStateOf(false) }
     var editMode by remember { mutableStateOf(false) }
     var editTick by remember { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(editMode, editTick) {
+    LaunchedEffect(editMode, editTick) {
         if (editMode) {
-            kotlinx.coroutines.delay(8_000L)
+            delay(8_000L)
             editMode = false
         }
     }
 
-    val emptyPage = widgets.isEmpty()
-    // 第 0 页表盘，第 1 页是小组件列表（空时提示页），编辑态再追加一页管理入口
-    val pageCount = 1 + 1 + if (editMode) 1 else 0
-    val pagerState = rememberPagerState(initialPage = 0) { pageCount }
-
-    // 表冠：第 0 页（表盘）交给两个抽屉，其它页翻页
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val rotaryThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
-    val pagerRotary = remember(pagerState, rotaryThreshold, pageCount, haptics) {
-        object : androidx.wear.compose.foundation.rotary.RotaryScrollableBehavior {
-            private var accumulated = 0f
-            private var lastTrigger = 0L
-
-            override suspend fun kotlinx.coroutines.CoroutineScope.performScroll(
-                timestampMillis: Long,
-                delta: Float,
-                inputDeviceId: Int,
-                orientation: androidx.compose.foundation.gestures.Orientation,
-            ) {
-                accumulated += delta
-                if (kotlin.math.abs(accumulated) < rotaryThreshold) return
-                val clockwise = accumulated > 0f
-                accumulated = 0f
-
-                if (pagerState.currentPage == 0) {
-                    // 表盘页：顺时针 = 控制中心，逆时针 = 通知抽屉
-                    if (timestampMillis - lastTrigger < 350L) return
-                    lastTrigger = timestampMillis
-                    haptics.performHapticFeedback(
-                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                    )
-                    if (clockwise) onCrownClockwise() else onCrownCounterClockwise()
-                    return
-                }
-
-                val target = (pagerState.currentPage + if (clockwise) 1 else -1)
-                    .coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-                if (target == pagerState.currentPage) return
-                haptics.performHapticFeedback(
-                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                )
-                pagerState.animateScrollToPage(target)
-            }
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            rotaryScrollableBehavior = pagerRotary,
-        ) { page ->
-            when {
-                page == 0 -> {
-                    // 表盘页：只有停在这一页时才吃表冠/手势
-                    face(page == pagerState.currentPage)
-                }
-
-                page == 1 && !emptyPage -> {
-                    // 小组件页：官方组件列表（TransformingLazyColumn），卡片自动水平居中
-                    WidgetListPage(
-                        widgets = widgets,
-                        container = container,
-                        accent = accent,
-                        editMode = editMode,
-                        onRemove = { widget ->
-                            enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
-                            editTick++
-                        },
-                        onLongPress = {
-                            editMode = true
-                            editTick++
-                        },
-                    )
-                }
-
-                else -> {
-                    EmptyOrManagePage(
-                        container = container,
-                        accent = accent,
-                        empty = emptyPage,
-                        onClick = {
-                            if (emptyPage) {
-                                managerVisible = true
-                            } else {
-                                editMode = false
-                                managerVisible = true
-                            }
-                        },
-                    )
-                }
-            }
+        if (widgets.isEmpty()) {
+            EmptyOrManagePage(
+                container = container,
+                accent = accent,
+                empty = true,
+                onClick = { managerVisible = true },
+            )
+        } else {
+            WidgetListPage(
+                widgets = widgets,
+                container = container,
+                accent = accent,
+                editMode = editMode,
+                onRemove = { widget ->
+                    enabledIds = WidgetPreferences.setEnabled(context, widget.id, false, knownIds)
+                    editTick++
+                },
+                onLongPress = {
+                    editMode = true
+                    editTick++
+                },
+                onManage = {
+                    editMode = false
+                    managerVisible = true
+                },
+            )
         }
 
         if (managerVisible) {
@@ -249,12 +174,12 @@ private fun EmptyOrManagePage(
                     containerColor = container,
                     contentColor = accent,
                 ),
-            ) { Text(if (empty) "去管理" else "打开管理") }
+            ) { Text("去管理") }
         }
     }
 }
 
-/** 小组件列表页：与通知中心一样的官方列表方法（AppScaffold + ScreenScaffold + TransformingLazyColumn）。 */
+/** 小组件列表：与通知中心一样的官方列表方法（AppScaffold + ScreenScaffold + TransformingLazyColumn）。 */
 @Composable
 private fun WidgetListPage(
     widgets: List<WatchWidget>,
@@ -263,6 +188,7 @@ private fun WidgetListPage(
     editMode: Boolean,
     onRemove: (WatchWidget) -> Unit,
     onLongPress: () -> Unit,
+    onManage: () -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
@@ -289,6 +215,29 @@ private fun WidgetListPage(
                         modifier = Modifier.transformedHeight(this, transformationSpec),
                     )
                 }
+                item {
+                    // 原来「小组件页 → 管理小组件」是 Pager 的附加页；现在收成列表末尾的入口
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .clickable(onClick = onManage)
+                                .padding(horizontal = 14.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = "管理小组件",
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -307,7 +256,7 @@ fun WidgetPageCard(
     transformation: SurfaceTransformation? = null,
 ) {
     val chrome = widget.chrome
-    // 卡片代码里的文字颜色：#F5E0FF（主文本）/ #D9C7E3（次文本）
+    // 卡片代码里的文字颜色：#F5E0FF（主文本）
     val primary = chrome?.contentColor ?: Color(0xFFF5E0FF)
 
     Box(
@@ -352,7 +301,7 @@ fun WidgetPageCard(
                         color = primary,
                         fontSize = 14.sp,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }

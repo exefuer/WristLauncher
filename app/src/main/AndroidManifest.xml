@@ -87,6 +87,13 @@
             android:taskAffinity=""
             android:theme="@style/WanQiTranslucent" />
 
+        <!-- Widgets list page: standalone Activity (entered from the watch-face activity) -->
+        <activity
+            android:name=".widgets.WidgetsActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault" />
+
         <!-- 应用设置：独立应用入口，图标用 drawable/ic_settings -->
         <activity
             android:name=".settings.SettingsActivity"

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -267,9 +268,6 @@ private enum class LauncherScreen {
     /** 表盘主页（主活动启动后直接显示） */
     WATCH_FACE,
 
-    /** 表盘右侧的小组件页 */
-    WIDGETS,
-
     /** 应用抽屉 */
     APPS,
 }
@@ -333,7 +331,6 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
 
 
     val drawerOpen = screen == LauncherScreen.APPS
-    val widgetsOpen = screen == LauncherScreen.WIDGETS
     val isNestStyle = viewStyle == AppListViewStyle.NEST
     val faceScale by animateFloatAsState(
         targetValue = if (drawerOpen && !isNestStyle) 0.92f else 1f,
@@ -372,12 +369,38 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
         }
     }
 
-    // 手指从顶部落下来就跟着走（progress = 位移 / 屏高）
+    val faceSwipeUpThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+
+    // 表盘页手势（只有这个 Activity 在表盘页挂这个 modifier）：
+    // - 从顶部落下 → 通知中心抽屉跟手展开；
+    // - 从下半屏往上滑 → 控制中心 Activity。
     val notificationDragModifier = Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val height = size.height.toFloat()
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (down.position.y > height * 0.35f && !notificationsOpen) return@awaitEachGesture
+            if (down.position.y > height * 0.35f && !notificationsOpen) {
+                // 从下半屏往上滑 → 控制中心
+                var totalDy = 0f
+                var lastY = down.position.y
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    totalDy += change.position.y - lastY
+                    lastY = change.position.y
+                }
+                if (down.position.y > height * 0.55f && totalDy < -faceSwipeUpThreshold) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                context,
+                                com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
+                            ),
+                        )
+                    }
+                }
+                return@awaitEachGesture
+            }
             val startProgress = drawerProgress.value
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -399,13 +422,27 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                     scaleY = faceScale
                     alpha = faceAlpha
                 }
-                .then(if (notificationsOpen) Modifier else notificationDragModifier),
+                // 下拉通知只在表盘页生效；应用列表打开时不再响应
+                .then(
+                    if (notificationsOpen || screen != LauncherScreen.WATCH_FACE) {
+                        Modifier
+                    } else {
+                        notificationDragModifier
+                    },
+                ),
         ) {
-            // 表盘 + 小组件在同一个横向 Pager 里，切换完全跟手
-            com.exefuer.launcher.widgets.HomePager(
-                modifier = Modifier.fillMaxSize(),
-                // 表盘页表冠：顺时针 → 控制中心，逆时针 → 通知抽屉
-                onCrownClockwise = {
+            // 表盘为主 Activity 内容；小组件页已拆成独立 Activity（WidgetsActivity）
+            WatchFaceHomeScreen(
+                onOpenApps = { screen = LauncherScreen.APPS },
+                onOpenWidgets = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(context, com.exefuer.launcher.widgets.WidgetsActivity::class.java),
+                        )
+                    }
+                },
+                onOpenNotifications = { openNotificationDrawer() },
+                onOpenControlCenter = {
                     runCatching {
                         context.startActivity(
                             Intent(
@@ -415,28 +452,11 @@ private fun LauncherRoot(homeRequests: MutableState<Int>) {
                         )
                     }
                 },
-                onCrownCounterClockwise = { openNotificationDrawer() },
-            ) { faceActive ->
-                WatchFaceHomeScreen(
-                    onOpenApps = { screen = LauncherScreen.APPS },
-                    onOpenWidgets = { /* 小组件由 Pager 直接拖动进入，不再走回调 */ },
-                    onOpenNotifications = { openNotificationDrawer() },
-                    onOpenControlCenter = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    context,
-                                    com.exefuer.launcher.controlcenter.ControlCenterActivity::class.java,
-                                ),
-                            )
-                        }
-                    },
-                    openFacePickerRequest = facePickerRequests.value,
-                    active = screen == LauncherScreen.WATCH_FACE && faceActive && !notificationsOpen,
-                    homeRequests = homeRequests.value,
-                    onOverlayVisibilityChanged = { homeOverlayOpen = it },
-                )
-            }
+                openFacePickerRequest = facePickerRequests.value,
+                active = screen == LauncherScreen.WATCH_FACE && !notificationsOpen,
+                homeRequests = homeRequests.value,
+                onOverlayVisibilityChanged = { homeOverlayOpen = it },
+            )
         }
 
         // 蜂窝视图从中心放大进入，线性列表保持上滑
