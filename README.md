@@ -1,8 +1,12 @@
 # 腕启 WristLauncher
 
+EXEFUER和Lumia_Kcy
+
 面向 Wear OS 手表的启动器：表盘 + 应用列表 + 控制中心 + **第三方小组件**（自研 `widget-api` 协议）。
 
 包名 `com.exefuer.wearlauncher`。
+
+参考`MeoWearLauncher`。
 
 > **想给自己的应用接入小组件？** 直接看 **[小组件接入指南](docs/widget-extension.md)**。
 
