@@ -369,6 +369,15 @@ fun NestAppList(
                         scaleX = scale
                         scaleY = scale
                         alpha = entrance.alpha * frame.quickAlpha
+                        // 参考 QuickIcon 的模糊：entrance.blur + frame.quickBlur
+                        val blurPx = (entrance.blur + frame.quickBlur) * unitPx
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && blurPx > 0.1f) {
+                            renderEffect = androidx.compose.ui.graphics.BlurEffect(
+                                blurPx,
+                                blurPx,
+                                androidx.compose.ui.graphics.TileMode.Decal,
+                            )
+                        }
                     }
                 val app = pageApps.getOrNull(index)
                 if (app != null) {
@@ -403,6 +412,14 @@ fun NestAppList(
                         scaleX = scale
                         scaleY = scale
                         alpha = frame.launcherAlpha * entrance.alpha
+                        val blurPx = (entrance.blur + frame.quickBlur) * unitPx
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && blurPx > 0.1f) {
+                            renderEffect = androidx.compose.ui.graphics.BlurEffect(
+                                blurPx,
+                                blurPx,
+                                androidx.compose.ui.graphics.TileMode.Decal,
+                            )
+                        }
                     },
             )
         }
@@ -421,6 +438,14 @@ fun NestAppList(
                         scaleY = frame.scale
                         translationY = frame.y * unitPx
                         alpha = frame.alpha
+                        val blurPx = frame.blur * unitPx
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && blurPx > 0.1f) {
+                            renderEffect = androidx.compose.ui.graphics.BlurEffect(
+                                blurPx,
+                                blurPx,
+                                androidx.compose.ui.graphics.TileMode.Decal,
+                            )
+                        }
                     },
                 onClose = { closeFullList() },
                 fisheyeStrengthPercent = 150,
@@ -779,7 +804,7 @@ private object NestGridEntrance {
     private val scales = floatArrayOf(1.06f, 1.08f, 1.08f, 1.12f, 1.08f, 1.08f, 0.75f)
     private val enters = floatArrayOf(50f, 65f, 70f, 85f, 100f, 105f, 145f)
 
-    data class Icon(val spread: Float, val scale: Float, val alpha: Float)
+    data class Icon(val spread: Float, val scale: Float, val alpha: Float, val blur: Float = 0f)
 
     private fun smooth(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
@@ -804,6 +829,7 @@ private object NestGridEntrance {
             spread = 1f + (spreads[index] - 1f) * position,
             scale = 1f + (scales[index] - 1f) * size,
             alpha = smooth(local / if (index == launcher) 80f else 60f),
+            blur = 8f * (1f - smooth(local / 100f)),
         )
     }
 }
@@ -813,9 +839,11 @@ private data class NestGridFrame(
     val scale: Float,
     val y: Float,
     val alpha: Float,
+    val blur: Float,
     val quickAlpha: Float,
     val spread: Float,
     val quickY: Float,
+    val quickBlur: Float,
     val launcherAlpha: Float,
     val launcherScale: Float,
 )
@@ -833,9 +861,11 @@ private fun nestGridFrame(progress: Float): NestGridFrame {
         scale = 0.14f + 0.86f * grow,
         y = 104f * (1f - grow),
         alpha = phase(30f, 115f),
+        blur = 8f * (1f - phase(130f, 180f)),
         quickAlpha = 1f - phase(25f, 125f),
         spread = 1f + 0.38f * expand,
         quickY = -24f * expand,
+        quickBlur = 7f * phase(10f, 115f),
         launcherAlpha = 1f - phase(35f, 90f),
         launcherScale = 1f + 0.8f * expand,
     )
