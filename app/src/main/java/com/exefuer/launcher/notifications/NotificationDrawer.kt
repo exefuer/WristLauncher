@@ -1,5 +1,6 @@
 package com.exefuer.launcher.notifications
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -28,13 +29,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -53,8 +58,11 @@ import java.util.Locale
 
 private val CardBackground = Color(0xFF383043)
 private val TimeTextColor = Color(0xFFE6E1E5)
-private val VariantTextColor = Color(0xFFCAC4D0)
-private val AvatarBackground = Color(0xFFF2A0A0)
+// 卡片代码里的文字颜色：Color(0.96, 0.88, 1.0) / Color(0.85, 0.78, 0.89)
+private val PrimaryTextColor = Color(0xFFF5E0FF)
+private val VariantTextColor = Color(0xFFD9C7E3)
+// 头像底色 Color(1.0, 0.58, 0.62)
+private val AvatarBackground = Color(0xFFFF949E)
 private val AvatarTextColor = Color(0xFF4A2A2A)
 private val CardShape = RoundedCornerShape(26.dp)
 
@@ -140,6 +148,7 @@ fun NotificationDrawer(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         items(
                             items = entries,
@@ -222,48 +231,72 @@ private fun NotificationCard(
     val appInitial = appName.take(1).ifBlank { "A" }
     val title = entry.title.ifBlank { entry.text }.trim()
     val content = if (entry.title.isBlank()) "" else entry.text.trim()
+    val context = LocalContext.current
+    val appIcon: ImageBitmap? = remember(entry.packageName) {
+        runCatching {
+            context.packageManager.getApplicationIcon(entry.packageName)
+                .toBitmap(72, 72)
+                .asImageBitmap()
+        }.getOrNull()
+    }
 
     // 用 Wear 的 Card，透传 SurfaceTransformation，让容器与内容都参与滚动形变
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.width(158.dp),
         shape = CardShape,
-        colors = CardDefaults.cardColors(containerColor = CardBackground, contentColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = CardBackground, contentColor = PrimaryTextColor),
         contentPadding = PaddingValues(0.dp),
         transformation = transformation,
     ) {
+        // 按卡片代码：宽 158dp、上下留 12dp、块间距 6dp（内部内容宽 134dp）
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .width(158.dp)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.Start,
         ) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 头：18dp 头像 + 应用名 14sp + 时间 14sp
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A 圆形图标
+                // Avatar_AppEg：18dp 圆、粉底（#FF949E），里面是 18dp、12dp 圆角的应用图标
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(AvatarBackground),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = appInitial,
-                        color = AvatarTextColor,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    if (appIcon != null) {
+                        Image(
+                            bitmap = appIcon,
+                            contentDescription = appName,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                    } else {
+                        Text(
+                            text = appInitial,
+                            color = AvatarTextColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = appName,
-                    color = Color.White,
+                    color = PrimaryTextColor,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -272,31 +305,36 @@ private fun NotificationCard(
                 Text(
                     text = relativeTime(entry.postedAt, nowMillis),
                     color = VariantTextColor,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
+                    maxLines = 1,
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            if (content.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
+            // 标题 16sp + 内容 16sp，间距 2dp
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
                 Text(
-                    text = content,
-                    color = VariantTextColor,
-                    fontSize = 15.sp,
-                    maxLines = 2,
+                    text = title,
+                    color = PrimaryTextColor,
+                    fontSize = 16.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (content.isNotEmpty()) {
+                    Text(
+                        text = content,
+                        color = VariantTextColor,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
