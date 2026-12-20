@@ -50,6 +50,12 @@ object NotificationStore {
         entries.removeAll { it.key == key }
     }
 
+    /** 标记单条通知为已读：立即从列表移除，并让系统撤掉这条通知（状态栏也消失）。 */
+    fun markRead(key: String) {
+        entries.removeAll { it.key == key }
+        runCatching { WanQiNotificationListener.instance?.cancelNotification(key) }
+    }
+
     /** 绑定后用当前活动通知重建列表。 */
     fun rebuild(list: List<StatusBarNotification>) {
         val mapped = list.mapNotNull { it.toEntry() }

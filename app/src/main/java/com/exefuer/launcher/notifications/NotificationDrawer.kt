@@ -1,10 +1,13 @@
 package com.exefuer.launcher.notifications
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,16 +57,11 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val CardBackground = Color(0xFF383043)
-private val TimeTextColor = Color(0xFFE6E1E5)
-// 卡片代码里的文字颜色：Color(0.96, 0.88, 1.0) / Color(0.85, 0.78, 0.89)
 private val PrimaryTextColor = Color(0xFFF5E0FF)
 private val VariantTextColor = Color(0xFFD9C7E3)
-// 头像底色 Color(1.0, 0.58, 0.62)
 private val AvatarBackground = Color(0xFFFF949E)
 private val AvatarTextColor = Color(0xFF4A2A2A)
 private val CardShape = RoundedCornerShape(26.dp)
@@ -70,12 +70,14 @@ private val CardShape = RoundedCornerShape(26.dp)
  * 通知中心「下拉抽屉」：跟手，从屏幕顶部拉下来。
  * 由 MainActivity 控制 [progress]（0 = 收起，1 = 完全展开）。
  *
- * 列表按参考的 WearGun 列表写法：
- * - AppScaffold + ScreenScaffold(scrollState = listState)，TransformingLazyColumn(state = listState,
- *   contentPadding = 脚手架给的 contentPadding)；
- * - 每张卡片 `Modifier.transformedHeight(this, transformationSpec)` + `SurfaceTransformation(transformationSpec)`，
- *   滚动时由 Wear 的 TransformationSpec 自动做缩放/变淡；
- * - 顶部叠放当前时间（20sp）+「通知」（18sp Bold）；右侧滚动指示条由 ScreenScaffold 自带。
+ * 使用官方 Wear 组件搭出「Wear OS 示例应用主界面」那种列表：
+ * - AppScaffold 提供官方弧形时间 TimeText（默认 timeText），ScreenScaffold 提供 contentPadding
+ *   与右侧滚动指示条；
+ * - TransformingLazyColumn(state = listState)，卡片用 transformedHeight + SurfaceTransformation
+ *   做滚动形变；
+ * - 进入时默认滚动到列表底部；
+ * - 卡片按「卡片代码」样式（158dp 宽、26dp 圆角、#383043）；向左拖动超过阈值即标记已读
+ *   （从列表移除并取消系统通知），否则弹回。
  */
 @Composable
 fun NotificationDrawer(
@@ -93,6 +95,16 @@ fun NotificationDrawer(
         while (true) {
             delay(30_000L)
             nowMillis = System.currentTimeMillis()
+        }
+    }
+
+    // 进入时默认滚到列表底部（只滚一次，之后列表变化不再自动滚动）
+    var didInitialScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(entries.size) {
+        if (!didInitialScroll && entries.isNotEmpty()) {
+            // 最后一项是「清除全部」footer，所以底部项的下标 = entries.size
+            listState.scrollToItem(entries.size)
+            didInitialScroll = true
         }
     }
 
@@ -133,16 +145,9 @@ fun NotificationDrawer(
                 )
             }
         } else {
-            AppScaffold(
-                // 顶部时间用我们自己的叠放标题（与示例一致），关掉 AppScaffold 自带的 TimeText
-                timeText = {},
-                containerColor = Color.Black,
-            ) {
-                ScreenScaffold(
-                    scrollState = listState,
-                    contentPadding = PaddingValues(top = 64.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
-                ) { contentPadding ->
-                    // 1. 列表：TransformingLazyColumn（参考 WearGun 列表）
+            AppScaffold(containerColor = Color.Black) {
+                ScreenScaffold(scrollState = listState) { contentPadding ->
+                    // 官方列表：TransformingLazyColumn（Wear OS 示例应用主界面的写法）
                     TransformingLazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -161,8 +166,11 @@ fun NotificationDrawer(
                                     runCatching { entry.pendingIntent?.send() }
                                     onClose()
                                 },
+                                onRead = { NotificationStore.markRead(entry.key) },
                                 transformation = SurfaceTransformation(transformationSpec),
-                                modifier = Modifier.transformedHeight(this, transformationSpec),
+                                modifier = Modifier
+                                    .transformedHeight(this, transformationSpec)
+                                    .animateItem(),
                             )
                         }
                         item {
@@ -189,30 +197,6 @@ fun NotificationDrawer(
                             }
                         }
                     }
-
-                    // 2. 顶部叠放：时间 + 「通知」
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = remember(nowMillis / 60_000L) {
-                                SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(nowMillis))
-                            },
-                            color = TimeTextColor,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "通知",
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
                 }
             }
         }
@@ -224,6 +208,7 @@ private fun NotificationCard(
     entry: NotificationEntry,
     nowMillis: Long,
     onClick: () -> Unit,
+    onRead: () -> Unit,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
 ) {
@@ -240,10 +225,41 @@ private fun NotificationCard(
         }.getOrNull()
     }
 
+    // 向左拖动：跟手移动，松手时超过阈值就滑出并标记已读，否则弹回
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val thresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+
     // 用 Wear 的 Card，透传 SurfaceTransformation，让容器与内容都参与滚动形变
     Card(
         onClick = onClick,
-        modifier = modifier.width(158.dp),
+        modifier = modifier
+            .graphicsLayer { translationX = offset.value }
+            .width(158.dp)
+            .pointerInput(entry.key) {
+                val maxSwipe = size.width.toFloat()
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        scope.launch {
+                            offset.snapTo((offset.value + dragAmount).coerceAtMost(0f))
+                        }
+                    },
+                    onDragEnd = {
+                        scope.launch {
+                            if (offset.value <= -thresholdPx) {
+                                offset.animateTo(-maxSwipe, tween(durationMillis = 160))
+                                onRead()
+                            } else {
+                                offset.animateTo(0f, tween(durationMillis = 180))
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        scope.launch { offset.animateTo(0f, tween(durationMillis = 180)) }
+                    },
+                )
+            },
         shape = CardShape,
         colors = CardDefaults.cardColors(containerColor = CardBackground, contentColor = PrimaryTextColor),
         contentPadding = PaddingValues(0.dp),
