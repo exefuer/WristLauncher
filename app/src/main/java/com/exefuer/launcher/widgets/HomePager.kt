@@ -308,15 +308,6 @@ fun WidgetPageCard(
     val chrome = widget.chrome
     // 卡片代码里的文字颜色：#F5E0FF（主文本）/ #D9C7E3（次文本）
     val primary = chrome?.contentColor ?: Color(0xFFF5E0FF)
-    val variant = primary.copy(alpha = 0.78f)
-
-    val timeText = androidx.compose.runtime.produceState(initialValue = "") {
-        val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        while (true) {
-            value = formatter.format(java.util.Date())
-            kotlinx.coroutines.delay(15_000L)
-        }
-    }
 
     Box(
         modifier = modifier
@@ -346,7 +337,7 @@ fun WidgetPageCard(
             ) {
                 Spacer(Modifier.height(12.dp))
 
-                // 头部：18dp 字母头像 + 应用/组件名 14sp + 时间 14sp
+                // 头部：18dp 字母头像 + 应用/组件名 14sp（不显示时间）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -363,18 +354,14 @@ fun WidgetPageCard(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = timeText.value,
-                        color = variant,
-                        fontSize = 14.sp,
-                    )
                 }
 
                 // 内容区：148 × 74dp，放小组件自己的内容
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(74.dp),
+                        .width(148.dp)
+                        .height(74.dp)
+                        .align(Alignment.CenterHorizontally),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
