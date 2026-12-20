@@ -22,7 +22,7 @@
         android:label="@string/app_name"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@style/WanQiNoActionBar">
         <!--
               注意：不要声明 com.google.android.wearable 相关库，也不要写
               com.google.android.wearable.standalone 元数据。
@@ -57,7 +57,7 @@
             android:label="@string/store_name"
             android:taskAffinity=""
             android:windowSoftInputMode="stateAlwaysHidden|adjustPan"
-            android:theme="@android:style/Theme.DeviceDefault">
+            android:theme="@style/WanQiNoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -97,7 +97,7 @@
             android:icon="@drawable/ic_settings"
             android:label="@string/settings_name"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.DeviceDefault">
+            android:theme="@style/WanQiNoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
