@@ -203,6 +203,11 @@ private fun WidgetListPage(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                item {
+                    // 顶部留白：默认 padding 24dp + 这段 21dp + 排列间距 8dp = 53dp，
+                    // 正好是 (240 - 134) / 2，第一张 134dp 卡片在屏幕上观感居中。
+                    Spacer(Modifier.height(21.dp))
+                }
                 items(widgets, key = { it.id }) { widget ->
                     WidgetPageCard(
                         widget = widget,
