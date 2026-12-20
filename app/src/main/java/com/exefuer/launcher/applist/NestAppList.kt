@@ -195,6 +195,8 @@ fun NestAppList(
             fisheyeStrengthPercent = 150,
             fisheyeCenterScale = 1.18f,
             cellSpacingFactor = 1.16f,
+            // 列表停在顶部时向下拉 → 用 DynamicGridMotion 反向动画返回巢
+            onPullDown = { closeFullList() },
         )
         return
     }

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +31,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,6 +85,8 @@ fun IconGridAppList(
     fisheyeCenterScale: Float = 1f,
     /** 图标中心距相对图标直径的倍数（默认 1.02）；中心图标放大时同步放大以留出间距。 */
     cellSpacingFactor: Float = 1.02f,
+    /** 列表停在顶部时向下拉：返回巢（动态网格），对应参考应用的 DynamicGridGesture.shouldReturn。 */
+    onPullDown: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val scroll = scrollState
@@ -102,10 +108,52 @@ fun IconGridAppList(
     // 表冠：和线性列表一样用官方行为（滚动 + 每格震动都由它负责）
     val rotaryBehavior = androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults.behavior(scroll)
 
+    // 参考 DynamicGridGesture.shouldReturn：只在列表顶部（scroll <= 1）监听，
+    // 向下净位移 >= 24/400 屏宽、且纵向占优（>= |横向| × 1.5）→ 返回巢。
+    // 在 Initial 阶段旁听、不消费事件，列表自己的滚动不受影响。
+    val pullDownModifier = if (onPullDown == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(onPullDown) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (scroll.value > 1) return@awaitEachGesture
+                val threshold = size.width * 24f / 400f
+                var totalX = 0f
+                var totalY = 0f
+                var horizontal: Boolean? = null
+                var lastX = down.position.x
+                var lastY = down.position.y
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    val dx = change.position.x - lastX
+                    val dy = change.position.y - lastY
+                    lastX = change.position.x
+                    lastY = change.position.y
+                    if (horizontal == null && (abs(dx) > 8f || abs(dy) > 8f)) {
+                        horizontal = abs(dx) > abs(dy)
+                    }
+                    when (horizontal) {
+                        true -> totalX += dx
+                        false -> totalY += dy
+                        null -> {}
+                    }
+                    if (totalY >= threshold && totalY >= abs(totalX) * 1.5f) {
+                        onPullDown?.invoke()
+                        return@awaitEachGesture
+                    }
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .then(pullDownModifier),
     ) {
         val viewportW = with(density) { maxWidth.toPx() }
         val viewportH = with(density) { maxHeight.toPx() }
